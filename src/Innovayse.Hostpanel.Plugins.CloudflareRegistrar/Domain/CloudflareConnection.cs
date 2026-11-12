@@ -1,4 +1,5 @@
 using System.Text;
+using Hostpanel.Sdk.Plugins.Diagnostics;
 using Hostpanel.Sdk.Plugins.Registrar;
 using Innovayse.Hostpanel.Plugins.CloudflareRegistrar.Domain.Enums;
 
@@ -95,8 +96,8 @@ internal sealed record CloudflareConnection(string AccountId, string Token, Clou
     /// <returns>Always true: members are written.</returns>
     private bool PrintMembers(StringBuilder builder)
     {
-        builder.Append("AccountId = ").Append(CloudflareMask.Text);
-        builder.Append(", Token = ").Append(CloudflareMask.Text);
+        builder.Append("AccountId = ").Append(SecretMask.Text);
+        builder.Append(", Token = ").Append(SecretMask.Text);
         builder.Append(", Environment = ").Append(Environment);
         return true;
     }

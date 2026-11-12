@@ -1,4 +1,5 @@
 using System.Net;
+using Hostpanel.Sdk.Plugins.Http;
 using Innovayse.Hostpanel.Plugins.CloudflareRegistrar.Domain;
 using Innovayse.Hostpanel.Plugins.CloudflareRegistrar.Domain.Enums;
 using Innovayse.Hostpanel.Plugins.CloudflareRegistrar.Infrastructure;
@@ -379,5 +380,17 @@ public sealed class CloudflareHttpTests
 
         Assert.Equal(string.Empty, handler.Requests[0].Prefer);
         Assert.Equal("respond-async", handler.Requests[1].Prefer);
+    }
+
+    /// <summary>
+    /// The plugin reads a 3xx answer and decides itself, so it relies on a client that does not follow redirects;
+    /// the SDK contract proves that the kind of client a host hands out returns the redirect as it is.
+    /// </summary>
+    /// <returns>A task that finishes when the check has run.</returns>
+    [Fact]
+    public async Task Transport_Client_DoesNotFollowARedirect()
+    {
+        await PluginHttpContract.AssertRedirectIsNotFollowedAsync(
+            () => new HttpClient(new SocketsHttpHandler { AllowAutoRedirect = false }));
     }
 }

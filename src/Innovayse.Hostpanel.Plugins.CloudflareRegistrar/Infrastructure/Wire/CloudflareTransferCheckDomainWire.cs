@@ -1,6 +1,6 @@
 using System.Text;
 using System.Text.Json.Serialization;
-using Innovayse.Hostpanel.Plugins.CloudflareRegistrar.Domain;
+using Hostpanel.Sdk.Plugins.Diagnostics;
 
 namespace Innovayse.Hostpanel.Plugins.CloudflareRegistrar.Infrastructure.Wire;
 
@@ -21,7 +21,7 @@ internal sealed record CloudflareTransferCheckDomainWire(
     private bool PrintMembers(StringBuilder builder)
     {
         builder.Append("DomainName = ").Append(DomainName);
-        builder.Append(", AuthCode = ").Append(CloudflareMask.Text);
+        builder.Append(", AuthCode = ").Append(SecretMask.Text);
         return true;
     }
 }

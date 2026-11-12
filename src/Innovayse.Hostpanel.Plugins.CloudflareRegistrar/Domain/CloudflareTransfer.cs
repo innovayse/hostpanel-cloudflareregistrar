@@ -1,4 +1,5 @@
 using System.Text;
+using Hostpanel.Sdk.Plugins.Diagnostics;
 using Hostpanel.Sdk.Plugins.Registrar;
 
 namespace Innovayse.Hostpanel.Plugins.CloudflareRegistrar.Domain;
@@ -23,7 +24,7 @@ internal sealed record CloudflareTransfer(
     private bool PrintMembers(StringBuilder builder)
     {
         builder.Append("Domain = ").Append(Domain);
-        builder.Append(", AuthCode = ").Append(CloudflareMask.Text);
+        builder.Append(", AuthCode = ").Append(SecretMask.Text);
         builder.Append(", Privacy = ").Append(Privacy);
         builder.Append(", Contact = ").Append(Contact);
         return true;

@@ -6,8 +6,16 @@ All notable changes to this plugin are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.0.1] - 2026-11-12
+
 ### Changed
 
+- The plugin is built on `Hostpanel.Sdk` 3.7.0, pinned to exactly that version.
+- The mask printed in place of a secret is the SDK's `SecretMask.Text`; the local `CloudflareMask` is removed.
+- The bounded send, the bounded read of the body, the deadline and the check of the final host are the SDK's
+  `PluginHttp`. The hand written copies in `CloudflareHttp` are removed, and a fault of `PluginHttp` is mapped to the
+  plugin's own `CloudflareUnavailableException` in one place. The deadline now bounds the send and the read of the body
+  each, not the two together. A test runs `PluginHttpContract.AssertRedirectIsNotFollowedAsync`.
 - An answer with a success status but no `success` member is now treated as unexpected and thrown, as one with
   `success` false already was, because Cloudflare always sends the member.
 - The README documents the `PLUGIN_RUNS_ON` repository variable and says the self hosted runner serves only this
