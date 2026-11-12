@@ -9,7 +9,7 @@ external plugin: a separate .NET class library that references only the publishe
 implements `IRegistrarOperationsPlugin`.
 
 - Plugin id: `cloudflareregistrar`, type `Registrar`, capability `registrarOperations`, manifest version 2.
-- SDK: `Hostpanel.Sdk` **3.6.0** from nuget.org, pinned in `Directory.Packages.props`.
+- SDK: `Hostpanel.Sdk` **3.7.0** from nuget.org, pinned in `Directory.Packages.props`.
 - Target: `net8.0`.
 - License: proprietary, all rights reserved by Innovayse (see `LICENSE`).
 

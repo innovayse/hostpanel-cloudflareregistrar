@@ -1,6 +1,6 @@
 using System.Text;
 using System.Text.Json.Serialization;
-using Innovayse.Hostpanel.Plugins.CloudflareRegistrar.Domain;
+using Hostpanel.Sdk.Plugins.Diagnostics;
 
 namespace Innovayse.Hostpanel.Plugins.CloudflareRegistrar.Infrastructure.Wire;
 
@@ -18,9 +18,9 @@ internal sealed record CloudflareContactWire(
     /// <returns>Always true: members are written.</returns>
     private bool PrintMembers(StringBuilder builder)
     {
-        builder.Append("Email = ").Append(CloudflareMask.Text);
-        builder.Append(", Phone = ").Append(CloudflareMask.Text);
-        builder.Append(", PostalInfo = ").Append(CloudflareMask.Text);
+        builder.Append("Email = ").Append(SecretMask.Text);
+        builder.Append(", Phone = ").Append(SecretMask.Text);
+        builder.Append(", PostalInfo = ").Append(SecretMask.Text);
         return true;
     }
 }
