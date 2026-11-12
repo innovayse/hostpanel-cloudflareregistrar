@@ -313,7 +313,7 @@ public sealed class CloudflareRegistrationTests
         Assert.Equal(CloudflareFailureKind.ServerError, lost.Kind);
         Assert.Equal(PanelOperationOutcome.AlreadyApplied, repeat.Outcome);
         Assert.Equal(Name, repeat.Value?.RegistrarRef);
-        Assert.Single(harness.Server.Changes.Where(request => request.RoutePath == Registrations));
+        Assert.Single(harness.Server.Changes, request => request.RoutePath == Registrations);
     }
 
     /// <summary>

@@ -35,7 +35,7 @@ public sealed class CloudflareRegistrarContractTests
 
         Assert.Equal(PanelOperationOutcome.Succeeded, first.Outcome);
         Assert.Equal(Name, first.Value?.RegistrarRef);
-        Assert.Single(harness.Server.Changes.Where(request => request.RoutePath == Registrations));
+        Assert.Single(harness.Server.Changes, request => request.RoutePath == Registrations);
     }
 
     /// <summary>A transfer repeated three times is started once and keeps the reference.</summary>
