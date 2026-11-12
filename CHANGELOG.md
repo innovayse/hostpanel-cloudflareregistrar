@@ -6,6 +6,13 @@ All notable changes to this plugin are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- An answer with a success status but no `success` member is now treated as unexpected and thrown, as one with
+  `success` false already was, because Cloudflare always sends the member.
+- The README documents the `PLUGIN_RUNS_ON` repository variable and says the self hosted runner serves only this
+  private repository. The checks that need a real Cloudflare account stay as release checks in the README.
+
 ## [1.0.0] - 2026-11-12
 
 ### Added

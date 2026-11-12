@@ -17,7 +17,7 @@ public sealed class CloudflareApiClientChangeTests
 
     /// <summary>The workflow of a registration that succeeded, with the finished registration.</summary>
     private const string SucceededWorkflow =
-        "{\"result\":{\"domain_name\":\"example.com\",\"state\":\"succeeded\",\"completed\":true,"
+        "{\"success\":true,\"result\":{\"domain_name\":\"example.com\",\"state\":\"succeeded\",\"completed\":true,"
         + "\"created_at\":\"2026-01-01T00:00:00Z\",\"updated_at\":\"2026-01-01T00:00:03Z\","
         + "\"context\":{\"registration\":{\"domain_name\":\"example.com\",\"status\":\"active\","
         + "\"expires_at\":\"2027-11-12T00:00:00Z\",\"auto_renew\":false,\"privacy_mode\":\"redaction\","
@@ -25,7 +25,7 @@ public sealed class CloudflareApiClientChangeTests
 
     /// <summary>The workflow of an operation that is still running.</summary>
     private const string RunningWorkflow =
-        "{\"result\":{\"domain_name\":\"example.com\",\"state\":\"in_progress\",\"completed\":false,"
+        "{\"success\":true,\"result\":{\"domain_name\":\"example.com\",\"state\":\"in_progress\",\"completed\":false,"
         + "\"links\":{\"self\":\"/x\"}}}";
 
     /// <summary>The record Cloudflare answers a successful change of a record with.</summary>
@@ -84,7 +84,7 @@ public sealed class CloudflareApiClientChangeTests
     [Fact]
     public async Task RegisterAsync_AnswerWithoutAWorkflow_IsNotTrusted()
     {
-        var rig = ClientRig.Answering(HttpStatusCode.Created, "{\"result\":null}");
+        var rig = ClientRig.Answering(HttpStatusCode.Created, "{\"success\":true,\"result\":null}");
         var registration = new CloudflareRegistration(rig.Domain, 1, true, false, FakeContacts.Host());
 
         await Assert.ThrowsAsync<CloudflareUnavailableException>(
@@ -186,7 +186,7 @@ public sealed class CloudflareApiClientChangeTests
     [Fact]
     public async Task DeleteRecordAsync_Record_IsDeletedAtItsOwnAddress()
     {
-        var rig = ClientRig.Answering(HttpStatusCode.OK, "{\"result\":{\"id\":\"rec0001\"}}");
+        var rig = ClientRig.Answering(HttpStatusCode.OK, "{\"success\":true,\"result\":{\"id\":\"rec0001\"}}");
 
         var reply = await rig.Client.DeleteRecordAsync(rig.Connection, Zone, "rec0001", CancellationToken.None);
 

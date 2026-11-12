@@ -74,13 +74,13 @@ public sealed class CloudflareApiClientReadTests
     /// <summary>A registration for another domain, or one not in the documented shape, is not trusted.</summary>
     /// <param name="body">The body of the answer.</param>
     [Theory]
-    [InlineData("{\"result\":null}")]
+    [InlineData("{\"success\":true,\"result\":null}")]
     [InlineData("{}")]
     [InlineData("not json")]
-    [InlineData("{\"result\":{\"domain_name\":\"other.com\",\"status\":\"active\",\"auto_renew\":true,"
+    [InlineData("{\"success\":true,\"result\":{\"domain_name\":\"other.com\",\"status\":\"active\",\"auto_renew\":true,"
         + "\"privacy_mode\":\"off\",\"locked\":true,\"expires_at\":\"2027-01-01T00:00:00Z\"}}")]
-    [InlineData("{\"result\":{\"domain_name\":\"example.com\",\"status\":\"mystery\",\"auto_renew\":true,"
-        + "\"privacy_mode\":\"off\",\"locked\":true,\"expires_at\":\"2027-01-01T00:00:00Z\"}}")]
+    [InlineData("{\"success\":true,\"result\":{\"domain_name\":\"example.com\",\"status\":\"mystery\","
+        + "\"auto_renew\":true,\"privacy_mode\":\"off\",\"locked\":true,\"expires_at\":\"2027-01-01T00:00:00Z\"}}")]
     public async Task GetRegistrationAsync_AnswerNotTrusted_Throws(string body)
     {
         var rig = ClientRig.Answering(HttpStatusCode.OK, body);
@@ -108,8 +108,9 @@ public sealed class CloudflareApiClientReadTests
     [Fact]
     public async Task CheckAvailabilityAsync_Name_IsPostedAndTheAnswerUnderstood()
     {
-        var body = "{\"result\":{\"domains\":[{\"name\":\"example.com\",\"registrable\":true,\"tier\":\"standard\","
-            + "\"pricing\":{\"currency\":\"USD\",\"registration_cost\":\"8.57\",\"renewal_cost\":\"8.57\"}}]}}";
+        var body = "{\"success\":true,\"result\":{\"domains\":[{\"name\":\"example.com\",\"registrable\":true,"
+            + "\"tier\":\"standard\",\"pricing\":{\"currency\":\"USD\",\"registration_cost\":\"8.57\","
+            + "\"renewal_cost\":\"8.57\"}}]}}";
         var rig = ClientRig.Answering(HttpStatusCode.OK, body);
 
         var reply = await rig.Client.CheckAvailabilityAsync(rig.Connection, rig.Domain, CancellationToken.None);
@@ -127,8 +128,8 @@ public sealed class CloudflareApiClientReadTests
     [Fact]
     public async Task CheckTransferAsync_NameAndCode_ArePostedAndTheReasonsUnderstood()
     {
-        var body = "{\"result\":{\"domains\":{\"example.com\":{\"name\":\"example.com\",\"transferable\":false,"
-            + "\"reasons\":[{\"code\":\"domain_locked\"}]}}}}";
+        var body = "{\"success\":true,\"result\":{\"domains\":{\"example.com\":{\"name\":\"example.com\","
+            + "\"transferable\":false,\"reasons\":[{\"code\":\"domain_locked\"}]}}}}";
         var rig = ClientRig.Answering(HttpStatusCode.OK, body);
 
         var reply = await rig.Client.CheckTransferAsync(
@@ -152,8 +153,9 @@ public sealed class CloudflareApiClientReadTests
     [Fact]
     public async Task GetZoneAsync_Domain_IsSearchedByNameAndAccount()
     {
-        var body = "{\"result\":[{\"id\":\"" + ZoneId + "\",\"name\":\"example.com\",\"status\":\"active\"}],"
-            + "\"result_info\":{\"page\":1,\"per_page\":20,\"count\":1,\"total_count\":1,\"total_pages\":1}}";
+        var body = "{\"success\":true,\"result\":[{\"id\":\"" + ZoneId + "\",\"name\":\"example.com\","
+            + "\"status\":\"active\"}],\"result_info\":{\"page\":1,\"per_page\":20,\"count\":1,\"total_count\":1,"
+            + "\"total_pages\":1}}";
         var rig = ClientRig.Answering(HttpStatusCode.OK, body);
 
         var reply = await rig.Client.GetZoneAsync(rig.Connection, rig.Domain, CancellationToken.None);
@@ -168,7 +170,8 @@ public sealed class CloudflareApiClientReadTests
     [Fact]
     public async Task GetZoneAsync_NoZone_IsNotFound()
     {
-        var rig = ClientRig.Answering(HttpStatusCode.OK, "{\"result\":[],\"result_info\":{\"total_pages\":0}}");
+        var rig = ClientRig.Answering(
+            HttpStatusCode.OK, "{\"success\":true,\"result\":[],\"result_info\":{\"total_pages\":0}}");
 
         var reply = await rig.Client.GetZoneAsync(rig.Connection, rig.Domain, CancellationToken.None);
 
@@ -179,7 +182,8 @@ public sealed class CloudflareApiClientReadTests
     [Fact]
     public async Task ListRegistrationsAsync_Account_ReadsOneRegistration()
     {
-        var rig = ClientRig.Answering(HttpStatusCode.OK, "{\"result\":[],\"result_info\":{\"cursor\":\"\"}}");
+        var rig = ClientRig.Answering(
+            HttpStatusCode.OK, "{\"success\":true,\"result\":[],\"result_info\":{\"cursor\":\"\"}}");
 
         var reply = await rig.Client.ListRegistrationsAsync(rig.Connection, CancellationToken.None);
 
@@ -201,11 +205,11 @@ public sealed class CloudflareApiClientReadTests
     [Fact]
     public async Task GetRecordsAsync_SeveralPages_AreReadUntilTheLastAndUnsupportedTypesLeftOut()
     {
-        var first = "{\"result\":[{\"id\":\"rec0001\",\"type\":\"A\",\"name\":\"www.example.com\","
+        var first = "{\"success\":true,\"result\":[{\"id\":\"rec0001\",\"type\":\"A\",\"name\":\"www.example.com\","
             + "\"content\":\"192.0.2.1\",\"ttl\":1,\"proxied\":true},{\"id\":\"rec0002\",\"type\":\"CAA\","
             + "\"name\":\"example.com\",\"content\":\"0 issue x\",\"ttl\":1}],"
             + "\"result_info\":{\"page\":1,\"total_pages\":2}}";
-        var second = "{\"result\":[{\"id\":\"rec0003\",\"type\":\"MX\",\"name\":\"example.com\","
+        var second = "{\"success\":true,\"result\":[{\"id\":\"rec0003\",\"type\":\"MX\",\"name\":\"example.com\","
             + "\"content\":\"mail.example.net\",\"ttl\":300,\"priority\":10}],"
             + "\"result_info\":{\"page\":2,\"total_pages\":2}}";
         var pages = new Queue<string>([first, second]);
@@ -235,7 +239,7 @@ public sealed class CloudflareApiClientReadTests
     [Fact]
     public async Task GetRecordsAsync_Narrowed_FiltersByTypeAndCompleteName()
     {
-        var empty = "{\"result\":[],\"result_info\":{\"page\":1,\"total_pages\":0}}";
+        var empty = "{\"success\":true,\"result\":[],\"result_info\":{\"page\":1,\"total_pages\":0}}";
         var rig = ClientRig.Answering(HttpStatusCode.OK, empty);
         var zone = new CloudflareZone(ZoneId, rig.Domain);
         var like = new RegistrarDnsRecord(null, RegistrarDnsRecordType.Txt, "_dmarc", "x", 0, null);
@@ -254,7 +258,7 @@ public sealed class CloudflareApiClientReadTests
     {
         var rig = ClientRig.Answering(
             HttpStatusCode.OK,
-            "{\"result\":[],\"result_info\":{\"page\":1,\"total_pages\":100000}}");
+            "{\"success\":true,\"result\":[],\"result_info\":{\"page\":1,\"total_pages\":100000}}");
         var zone = new CloudflareZone(ZoneId, rig.Domain);
 
         var thrown = await Assert.ThrowsAsync<CloudflareUnavailableException>(
@@ -267,9 +271,9 @@ public sealed class CloudflareApiClientReadTests
     /// <summary>A page without the number of pages, or with an empty element, is not trusted.</summary>
     /// <param name="body">The body of the answer.</param>
     [Theory]
-    [InlineData("{\"result\":[]}")]
+    [InlineData("{\"success\":true,\"result\":[]}")]
     [InlineData("{\"result_info\":{\"total_pages\":1}}")]
-    [InlineData("{\"result\":[null],\"result_info\":{\"total_pages\":1}}")]
+    [InlineData("{\"success\":true,\"result\":[null],\"result_info\":{\"total_pages\":1}}")]
     public async Task GetRecordsAsync_PageNotTrusted_Throws(string body)
     {
         var rig = ClientRig.Answering(HttpStatusCode.OK, body);
@@ -283,8 +287,8 @@ public sealed class CloudflareApiClientReadTests
     [Fact]
     public async Task CheckTransferAsync_WithoutACode_PostsOnlyTheName()
     {
-        var body = "{\"result\":{\"domains\":{\"example.com\":{\"name\":\"example.com\",\"transferable\":true,"
-            + "\"reasons\":[]}}}}";
+        var body = "{\"success\":true,\"result\":{\"domains\":{\"example.com\":{\"name\":\"example.com\","
+            + "\"transferable\":true,\"reasons\":[]}}}}";
         var rig = ClientRig.Answering(HttpStatusCode.OK, body);
 
         var reply = await rig.Client.CheckTransferAsync(rig.Connection, rig.Domain, null, CancellationToken.None);

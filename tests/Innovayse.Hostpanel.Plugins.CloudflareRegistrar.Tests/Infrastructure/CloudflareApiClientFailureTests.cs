@@ -120,7 +120,8 @@ public sealed class CloudflareApiClientFailureTests
     [Fact]
     public async Task Call_AnyCall_KeepsTheTokenInTheHeaderOnly()
     {
-        var rig = ClientRig.Answering(HttpStatusCode.OK, "{\"result\":{\"state\":\"succeeded\",\"completed\":true}}");
+        var rig = ClientRig.Answering(
+            HttpStatusCode.OK, "{\"success\":true,\"result\":{\"state\":\"succeeded\",\"completed\":true}}");
 
         await rig.Client.SetAutoRenewAsync(rig.Connection, rig.Domain, true, CancellationToken.None);
 
