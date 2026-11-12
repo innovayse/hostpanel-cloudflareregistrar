@@ -406,16 +406,31 @@ internal sealed class FakeCloudflareServer : HttpMessageHandler
 
         return rest switch
         {
-            ["registrations"] => request.Method == HttpMethod.Get ? ListRegistrations() : Register(request),
-            ["registrations", var name] => request.Method == HttpMethod.Get
-                ? ReadRegistration(name)
-                : UpdateRegistration(request, name),
+            ["registrations"] => RouteRegistrations(request),
+            ["registrations", var name] => RouteRegistration(request, name),
             ["registrations", var name, "transfer-in"] => isSandbox ? NoRoute() : TransferIn(name),
             ["registrations", var name, "transfer-in-status"] => isSandbox ? NoRoute() : Status(segments[^1], name),
             ["registrations", var name, "registration-status" or "update-status"] => Status(segments[^1], name),
             ["extensions", var extension] => ReadExtension(extension),
             _ => NoRoute(),
         };
+    }
+
+    /// <summary>Answers a call on the registrations of the account: the list, or a new registration.</summary>
+    /// <param name="request">The request.</param>
+    /// <returns>The response.</returns>
+    private HttpResponseMessage RouteRegistrations(RecordedRequest request)
+    {
+        return request.Method == HttpMethod.Get ? ListRegistrations() : Register(request);
+    }
+
+    /// <summary>Answers a call on one registration: the read, or an update.</summary>
+    /// <param name="request">The request.</param>
+    /// <param name="name">The domain name.</param>
+    /// <returns>The response.</returns>
+    private HttpResponseMessage RouteRegistration(RecordedRequest request, string name)
+    {
+        return request.Method == HttpMethod.Get ? ReadRegistration(name) : UpdateRegistration(request, name);
     }
 
     /// <summary>Answers the list of registrations.</summary>
@@ -616,14 +631,29 @@ internal sealed class FakeCloudflareServer : HttpMessageHandler
         return segments switch
         {
             ["zones"] => ListZones(request),
-            ["zones", var zone, "dns_records"] => request.Method == HttpMethod.Get
-                ? ListRecords(request, zone)
-                : CreateRecord(request, zone),
-            ["zones", var zone, "dns_records", var id] => request.Method == HttpMethod.Delete
-                ? DeleteRecord(zone, id)
-                : UpdateRecord(request, zone, id),
+            ["zones", var zone, "dns_records"] => RouteRecords(request, zone),
+            ["zones", var zone, "dns_records", var id] => RouteRecord(request, zone, id),
             _ => NoRoute(),
         };
+    }
+
+    /// <summary>Answers a call on the records of a zone: the read, or a new record.</summary>
+    /// <param name="request">The request.</param>
+    /// <param name="zoneId">The identifier of the zone.</param>
+    /// <returns>The response.</returns>
+    private HttpResponseMessage RouteRecords(RecordedRequest request, string zoneId)
+    {
+        return request.Method == HttpMethod.Get ? ListRecords(request, zoneId) : CreateRecord(request, zoneId);
+    }
+
+    /// <summary>Answers a call on one record of a zone: the removal, or a change.</summary>
+    /// <param name="request">The request.</param>
+    /// <param name="zoneId">The identifier of the zone.</param>
+    /// <param name="id">The identifier of the record.</param>
+    /// <returns>The response.</returns>
+    private HttpResponseMessage RouteRecord(RecordedRequest request, string zoneId, string id)
+    {
+        return request.Method == HttpMethod.Delete ? DeleteRecord(zoneId, id) : UpdateRecord(request, zoneId, id);
     }
 
     /// <summary>Answers a search for zones.</summary>
