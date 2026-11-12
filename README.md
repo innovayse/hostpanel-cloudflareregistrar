@@ -235,11 +235,11 @@ The marketplace pictures in `screenshots/` are rendered from the SVG sources in 
 
 ### Runners
 
-The workflows read the repository variable `PLUGIN_RUNS_ON`, a JSON value that names the runner of every job, for example
-`"self-hosted"` or `["self-hosted", "linux"]`. When it is not set the jobs run on `"ubuntu-latest"`. The self hosted
-runner serves only this private repository. That is what keeps the note in `ci.yml` true that the CI workflow, which has
-no secrets, is safe to run on pull requests from forks: the repository is private, so no outside fork can open a
-pull request that runs on it. Do not attach the runner to a public repository.
+The workflows read the repository variable `PLUGIN_RUNS_ON`, a JSON value that names the runner of every job, for
+example `"self-hosted"` or `["self-hosted", "linux"]`. When it is not set the jobs run on `"ubuntu-latest"`. The self
+hosted runner serves only this private repository. That is what keeps the note in `ci.yml` true that the CI workflow,
+which has no secrets, is safe to run on pull requests from forks: the repository is private, so no outside fork can open
+a pull request that runs on it. Do not attach the runner to a public repository.
 
 Read `rules/` before changing anything. Releases are described in `rules/plugin.md`.
 
