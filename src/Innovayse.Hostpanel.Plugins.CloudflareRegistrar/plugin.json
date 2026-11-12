@@ -1,0 +1,74 @@
+{
+  "manifestVersion": 2,
+  "id": "cloudflareregistrar",
+  "name": "Cloudflare Registrar",
+  "version": "1.0.0",
+  "author": "Innovayse",
+  "description": "Domain registrar through the Cloudflare Registrar API: availability, registration, transfer in, auto renewal, registration status and DNS records.",
+  "type": "Registrar",
+  "category": "Domain Registrars",
+  "color": "#f6821f",
+  "tags": ["domains", "registrar", "cloudflare", "dns"],
+  "icon": "assets/icon.svg",
+  "entryPoint": "Innovayse.Hostpanel.Plugins.CloudflareRegistrar.Application.CloudflareRegistrarPlugin",
+  "sdkVersion": "1.0",
+  "license": "Proprietary",
+  "minHostVersion": "0.4.0",
+  "permissions": [],
+  "documentationUrl": "https://github.com/innovayse/hostpanel-cloudflareregistrar#readme",
+  "supportUrl": "https://github.com/innovayse/hostpanel-cloudflareregistrar/issues",
+  "showInIntegrations": true,
+  "integrationsCategory": "Domain Registrars",
+  "capabilities": ["registrarOperations"],
+  "settings": [
+    {
+      "key": "api_username",
+      "label": "setting.accountId",
+      "type": "text",
+      "required": true,
+      "description": "setting.accountId.help",
+      "placeholder": "023e105f4ecef8ad9ca31a8372d0c353"
+    },
+    {
+      "key": "api_key",
+      "label": "setting.apiToken",
+      "type": "secret",
+      "required": true,
+      "description": "setting.apiToken.help"
+    },
+    {
+      "key": "test_mode",
+      "label": "setting.testMode",
+      "type": "boolean",
+      "required": false,
+      "description": "setting.testMode.help",
+      "default": "false"
+    }
+  ],
+  "locales": {
+    "en": {
+      "setting.accountId": "Account ID",
+      "setting.accountId.help": "The identifier of the Cloudflare account that holds the domains. Find it on the overview page of the account in the Cloudflare dashboard.",
+      "setting.apiToken": "API token",
+      "setting.apiToken.help": "A Cloudflare API token with the Registrar write permission on the account, and for DNS records the Zone read and DNS write permissions on the zones. It is stored encrypted and never shown again.",
+      "setting.testMode": "Test mode",
+      "setting.testMode.help": "Use the Cloudflare Registrar sandbox. In this mode the live Registrar is never called, and with the mode off the sandbox is never called. The sandbox has no transfers in and no DNS zones, so those are not offered in test mode."
+    },
+    "ru": {
+      "setting.accountId": "ID аккаунта",
+      "setting.accountId.help": "Идентификатор аккаунта Cloudflare, в котором находятся домены. Он указан на странице обзора аккаунта в панели Cloudflare.",
+      "setting.apiToken": "API-токен",
+      "setting.apiToken.help": "API-токен Cloudflare с правом записи Registrar для аккаунта, а для DNS-записей ещё с правами чтения Zone и записи DNS для зон. Хранится в зашифрованном виде и больше не показывается.",
+      "setting.testMode": "Тестовый режим",
+      "setting.testMode.help": "Использовать песочницу Cloudflare Registrar. В этом режиме рабочий Registrar не вызывается никогда, а при выключенном режиме никогда не вызывается песочница. В песочнице нет переносов домена и DNS-зон, поэтому в тестовом режиме они недоступны."
+    },
+    "hy": {
+      "setting.accountId": "Հաշվի ID",
+      "setting.accountId.help": "Cloudflare հաշվի նույնացուցիչը, որում գտնվում են դոմենները։ Այն նշված է Cloudflare-ի վահանակում՝ հաշվի ակնարկի էջում։",
+      "setting.apiToken": "API թոքեն",
+      "setting.apiToken.help": "Cloudflare-ի API թոքեն՝ հաշվի համար Registrar-ի գրելու իրավունքով, իսկ DNS գրառումների համար՝ նաև գոտիների Zone կարդալու և DNS գրելու իրավունքներով։ Պահվում է գաղտնագրված և այլևս չի ցուցադրվում։",
+      "setting.testMode": "Թեստային ռեժիմ",
+      "setting.testMode.help": "Օգտագործել Cloudflare Registrar-ի ավազարկղը։ Այս ռեժիմում իրական Registrar-ը երբեք չի կանչվում, իսկ անջատված ռեժիմում երբեք չի կանչվում ավազարկղը։ Ավազարկղում չկան դոմենի փոխանցումներ և DNS գոտիներ, ուստի թեստային ռեժիմում դրանք հասանելի չեն։"
+    }
+  }
+}
