@@ -52,7 +52,7 @@ internal interface ICloudflareApi
     /// <param name="connection">The checked account.</param>
     /// <param name="domain">The checked domain name, whose extension is asked about.</param>
     /// <param name="ct">Cancellation token.</param>
-    /// <returns>What the schema asks for, or the refusal; not found for an extension Cloudflare does not know.</returns>
+    /// <returns>What the schema asks for, or the refusal; not found for an extension Cloudflare lacks.</returns>
     /// <exception cref="CloudflareUnavailableException">Cloudflare did not give a usable answer.</exception>
     Task<CloudflareReply<CloudflareExtension>> GetExtensionAsync(
         CloudflareConnection connection,
