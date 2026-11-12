@@ -76,19 +76,19 @@ public sealed class CloudflareApiClientFailureTests
 
     /// <summary>Rate limiting and server errors throw, so the host retries, and the body stays out of it.</summary>
     /// <param name="status">The status.</param>
-    /// <param name="kind">The kind of the exception.</param>
+    /// <param name="kind">The number of the kind of the exception.</param>
     [Theory]
-    [InlineData(HttpStatusCode.TooManyRequests, CloudflareFailureKind.RateLimited)]
-    [InlineData(HttpStatusCode.InternalServerError, CloudflareFailureKind.ServerError)]
-    [InlineData(HttpStatusCode.BadGateway, CloudflareFailureKind.ServerError)]
-    public async Task Call_RateLimitOrServerError_ThrowsWithTheKind(HttpStatusCode status, CloudflareFailureKind kind)
+    [InlineData(HttpStatusCode.TooManyRequests, (int)CloudflareFailureKind.RateLimited)]
+    [InlineData(HttpStatusCode.InternalServerError, (int)CloudflareFailureKind.ServerError)]
+    [InlineData(HttpStatusCode.BadGateway, (int)CloudflareFailureKind.ServerError)]
+    public async Task Call_RateLimitOrServerError_ThrowsWithTheKind(HttpStatusCode status, int kind)
     {
         var rig = ClientRig.Answering(status, BodyMarker);
 
         var thrown = await Assert.ThrowsAsync<CloudflareUnavailableException>(
             () => rig.Client.ListRegistrationsAsync(rig.Connection, CancellationToken.None));
 
-        Assert.Equal(kind, thrown.Kind);
+        Assert.Equal((CloudflareFailureKind)kind, thrown.Kind);
         Assert.DoesNotContain(BodyMarker, thrown.Message, StringComparison.Ordinal);
         Assert.Empty(rig.Logger.Entries);
     }

@@ -83,18 +83,18 @@ public sealed class CloudflareOutcomesTests
     }
 
     /// <summary>A missing domain is not found, a missing sandbox call is not supported, the rest is refused.</summary>
-    /// <param name="refusal">The refusal.</param>
+    /// <param name="refusal">The number of the refusal.</param>
     /// <param name="expected">The outcome.</param>
     [Theory]
-    [InlineData(CloudflareRefusal.NotFound, PanelOperationOutcome.NotFound)]
-    [InlineData(CloudflareRefusal.NoSandbox, PanelOperationOutcome.NotSupported)]
-    [InlineData(CloudflareRefusal.AccessDenied, PanelOperationOutcome.Refused)]
-    public void Failures_EveryRefusal_BecomeTheMatchingOutcome(
-        CloudflareRefusal refusal,
-        PanelOperationOutcome expected)
+    [InlineData((int)CloudflareRefusal.NotFound, PanelOperationOutcome.NotFound)]
+    [InlineData((int)CloudflareRefusal.NoSandbox, PanelOperationOutcome.NotSupported)]
+    [InlineData((int)CloudflareRefusal.AccessDenied, PanelOperationOutcome.Refused)]
+    public void Failures_EveryRefusal_BecomeTheMatchingOutcome(int refusal, PanelOperationOutcome expected)
     {
-        Assert.Equal(expected, CloudflareOutcomes.ActionFailure(refusal).Outcome);
-        Assert.Equal(expected, CloudflareOutcomes.ValueFailure<string>(refusal).Outcome);
+        var typed = (CloudflareRefusal)refusal;
+
+        Assert.Equal(expected, CloudflareOutcomes.ActionFailure(typed).Outcome);
+        Assert.Equal(expected, CloudflareOutcomes.ValueFailure<string>(typed).Outcome);
     }
 
     /// <summary>An account that is not configured is refused as access denied.</summary>

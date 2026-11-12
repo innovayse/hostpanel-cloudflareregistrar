@@ -22,19 +22,19 @@ public sealed class CloudflareWorkflowReaderTests
     /// <summary>Every documented state is understood together with the completed flag that belongs to it.</summary>
     /// <param name="state">The state word.</param>
     /// <param name="completed">The completed flag.</param>
-    /// <param name="expected">The state.</param>
+    /// <param name="expected">The number of the state.</param>
     [Theory]
-    [InlineData("pending", false, CloudflareWorkflowState.Pending)]
-    [InlineData("in_progress", false, CloudflareWorkflowState.InProgress)]
-    [InlineData("action_required", false, CloudflareWorkflowState.ActionRequired)]
-    [InlineData("blocked", false, CloudflareWorkflowState.Blocked)]
-    [InlineData("succeeded", true, CloudflareWorkflowState.Succeeded)]
-    [InlineData("failed", true, CloudflareWorkflowState.Failed)]
-    public void Read_DocumentedState_IsUnderstood(string state, bool completed, CloudflareWorkflowState expected)
+    [InlineData("pending", false, (int)CloudflareWorkflowState.Pending)]
+    [InlineData("in_progress", false, (int)CloudflareWorkflowState.InProgress)]
+    [InlineData("action_required", false, (int)CloudflareWorkflowState.ActionRequired)]
+    [InlineData("blocked", false, (int)CloudflareWorkflowState.Blocked)]
+    [InlineData("succeeded", true, (int)CloudflareWorkflowState.Succeeded)]
+    [InlineData("failed", true, (int)CloudflareWorkflowState.Failed)]
+    public void Read_DocumentedState_IsUnderstood(string state, bool completed, int expected)
     {
         var workflow = CloudflareWorkflowReader.Read("Test", new CloudflareWorkflowWire(state, completed, null));
 
-        Assert.Equal(expected, workflow.State);
+        Assert.Equal((CloudflareWorkflowState)expected, workflow.State);
     }
 
     /// <summary>A succeeded workflow carries the expiry of the finished registration when the answer has it.</summary>

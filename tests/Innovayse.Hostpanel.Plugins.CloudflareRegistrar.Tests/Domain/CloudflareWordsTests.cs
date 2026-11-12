@@ -10,98 +10,98 @@ namespace Innovayse.Hostpanel.Plugins.CloudflareRegistrar.Tests.Domain;
 public sealed class CloudflareWordsTests
 {
     /// <summary>The statuses of a registration, as the OpenAPI schema lists them, with the value of each.</summary>
-    public static TheoryData<string, CloudflareDomainStatus> DocumentedStatuses => new()
+    public static TheoryData<string, int> DocumentedStatuses => new()
     {
-        { "active", CloudflareDomainStatus.Active },
-        { "registration_pending", CloudflareDomainStatus.RegistrationPending },
-        { "transfer_pending", CloudflareDomainStatus.TransferPending },
-        { "expired", CloudflareDomainStatus.Expired },
-        { "suspended", CloudflareDomainStatus.Suspended },
-        { "redemption_period", CloudflareDomainStatus.RedemptionPeriod },
-        { "pending_delete", CloudflareDomainStatus.PendingDelete },
+        { "active", (int)CloudflareDomainStatus.Active },
+        { "registration_pending", (int)CloudflareDomainStatus.RegistrationPending },
+        { "transfer_pending", (int)CloudflareDomainStatus.TransferPending },
+        { "expired", (int)CloudflareDomainStatus.Expired },
+        { "suspended", (int)CloudflareDomainStatus.Suspended },
+        { "redemption_period", (int)CloudflareDomainStatus.RedemptionPeriod },
+        { "pending_delete", (int)CloudflareDomainStatus.PendingDelete },
     };
 
     /// <summary>The states of a workflow, as the OpenAPI schema lists them, with the value of each.</summary>
-    public static TheoryData<string, CloudflareWorkflowState> DocumentedStates => new()
+    public static TheoryData<string, int> DocumentedStates => new()
     {
-        { "pending", CloudflareWorkflowState.Pending },
-        { "in_progress", CloudflareWorkflowState.InProgress },
-        { "action_required", CloudflareWorkflowState.ActionRequired },
-        { "blocked", CloudflareWorkflowState.Blocked },
-        { "succeeded", CloudflareWorkflowState.Succeeded },
-        { "failed", CloudflareWorkflowState.Failed },
+        { "pending", (int)CloudflareWorkflowState.Pending },
+        { "in_progress", (int)CloudflareWorkflowState.InProgress },
+        { "action_required", (int)CloudflareWorkflowState.ActionRequired },
+        { "blocked", (int)CloudflareWorkflowState.Blocked },
+        { "succeeded", (int)CloudflareWorkflowState.Succeeded },
+        { "failed", (int)CloudflareWorkflowState.Failed },
     };
 
     /// <summary>The reasons of a domain check, as the OpenAPI schema lists them, with the value of each.</summary>
-    public static TheoryData<string, CloudflareUnavailableReason> DocumentedReasons => new()
+    public static TheoryData<string, int> DocumentedReasons => new()
     {
-        { "domain_unavailable", CloudflareUnavailableReason.DomainUnavailable },
-        { "domain_premium", CloudflareUnavailableReason.DomainPremium },
-        { "extension_not_supported_via_api", CloudflareUnavailableReason.ExtensionNotSupportedViaApi },
-        { "extension_not_supported", CloudflareUnavailableReason.ExtensionNotSupported },
-        { "extension_disallows_registration", CloudflareUnavailableReason.ExtensionDisallowsRegistration },
+        { "domain_unavailable", (int)CloudflareUnavailableReason.DomainUnavailable },
+        { "domain_premium", (int)CloudflareUnavailableReason.DomainPremium },
+        { "extension_not_supported_via_api", (int)CloudflareUnavailableReason.ExtensionNotSupportedViaApi },
+        { "extension_not_supported", (int)CloudflareUnavailableReason.ExtensionNotSupported },
+        { "extension_disallows_registration", (int)CloudflareUnavailableReason.ExtensionDisallowsRegistration },
     };
 
     /// <summary>The reasons of a transfer check, as the OpenAPI schema lists them, with the value of each.</summary>
-    public static TheoryData<string, CloudflareTransferReason> DocumentedTransferReasons => new()
+    public static TheoryData<string, int> DocumentedTransferReasons => new()
     {
-        { "extension_not_supported_via_api", CloudflareTransferReason.ExtensionNotSupportedViaApi },
-        { "extension_not_supported", CloudflareTransferReason.ExtensionNotSupported },
-        { "domain_premium", CloudflareTransferReason.DomainPremium },
-        { "extension_disallows_transfer", CloudflareTransferReason.ExtensionDisallowsTransfer },
-        { "domain_not_exists", CloudflareTransferReason.DomainNotExists },
-        { "domain_on_cloudflare", CloudflareTransferReason.DomainOnCloudflare },
-        { "domain_locked", CloudflareTransferReason.DomainLocked },
-        { "registry_status", CloudflareTransferReason.RegistryStatus },
-        { "domain_outside_transfer_window", CloudflareTransferReason.DomainOutsideTransferWindow },
-        { "domain_max_term", CloudflareTransferReason.DomainMaxTerm },
-        { "invalid_auth_code", CloudflareTransferReason.InvalidAuthCode },
-        { "invalid_auth_code_format", CloudflareTransferReason.InvalidAuthCodeFormat },
-        { "dnssec_enabled", CloudflareTransferReason.DnssecEnabled },
-        { "zone_not_found", CloudflareTransferReason.ZoneNotFound },
-        { "zone_status_invalid", CloudflareTransferReason.ZoneStatusInvalid },
-        { "invalid_zone_plan", CloudflareTransferReason.InvalidZonePlan },
-        { "domain_unsupported", CloudflareTransferReason.DomainUnsupported },
+        { "extension_not_supported_via_api", (int)CloudflareTransferReason.ExtensionNotSupportedViaApi },
+        { "extension_not_supported", (int)CloudflareTransferReason.ExtensionNotSupported },
+        { "domain_premium", (int)CloudflareTransferReason.DomainPremium },
+        { "extension_disallows_transfer", (int)CloudflareTransferReason.ExtensionDisallowsTransfer },
+        { "domain_not_exists", (int)CloudflareTransferReason.DomainNotExists },
+        { "domain_on_cloudflare", (int)CloudflareTransferReason.DomainOnCloudflare },
+        { "domain_locked", (int)CloudflareTransferReason.DomainLocked },
+        { "registry_status", (int)CloudflareTransferReason.RegistryStatus },
+        { "domain_outside_transfer_window", (int)CloudflareTransferReason.DomainOutsideTransferWindow },
+        { "domain_max_term", (int)CloudflareTransferReason.DomainMaxTerm },
+        { "invalid_auth_code", (int)CloudflareTransferReason.InvalidAuthCode },
+        { "invalid_auth_code_format", (int)CloudflareTransferReason.InvalidAuthCodeFormat },
+        { "dnssec_enabled", (int)CloudflareTransferReason.DnssecEnabled },
+        { "zone_not_found", (int)CloudflareTransferReason.ZoneNotFound },
+        { "zone_status_invalid", (int)CloudflareTransferReason.ZoneStatusInvalid },
+        { "invalid_zone_plan", (int)CloudflareTransferReason.InvalidZonePlan },
+        { "domain_unsupported", (int)CloudflareTransferReason.DomainUnsupported },
     };
 
     /// <summary>Every documented status word reads as its value.</summary>
     /// <param name="word">The word.</param>
-    /// <param name="expected">The value.</param>
+    /// <param name="expected">The number of the value.</param>
     [Theory]
     [MemberData(nameof(DocumentedStatuses))]
-    public void StatusOf_DocumentedWord_ReadsAsItsValue(string word, CloudflareDomainStatus expected)
+    public void StatusOf_DocumentedWord_ReadsAsItsValue(string word, int expected)
     {
-        Assert.Equal(expected, CloudflareWords.StatusOf(word));
+        Assert.Equal((CloudflareDomainStatus)expected, CloudflareWords.StatusOf(word));
     }
 
     /// <summary>Every documented workflow state reads as its value.</summary>
     /// <param name="word">The word.</param>
-    /// <param name="expected">The value.</param>
+    /// <param name="expected">The number of the value.</param>
     [Theory]
     [MemberData(nameof(DocumentedStates))]
-    public void StateOf_DocumentedWord_ReadsAsItsValue(string word, CloudflareWorkflowState expected)
+    public void StateOf_DocumentedWord_ReadsAsItsValue(string word, int expected)
     {
-        Assert.Equal(expected, CloudflareWords.StateOf(word));
+        Assert.Equal((CloudflareWorkflowState)expected, CloudflareWords.StateOf(word));
     }
 
     /// <summary>Every documented reason of a domain check reads as its value.</summary>
     /// <param name="word">The word.</param>
-    /// <param name="expected">The value.</param>
+    /// <param name="expected">The number of the value.</param>
     [Theory]
     [MemberData(nameof(DocumentedReasons))]
-    public void ReasonOf_DocumentedWord_ReadsAsItsValue(string word, CloudflareUnavailableReason expected)
+    public void ReasonOf_DocumentedWord_ReadsAsItsValue(string word, int expected)
     {
-        Assert.Equal(expected, CloudflareWords.ReasonOf(word));
+        Assert.Equal((CloudflareUnavailableReason)expected, CloudflareWords.ReasonOf(word));
     }
 
     /// <summary>Every documented reason of a transfer check reads as its value.</summary>
     /// <param name="word">The word.</param>
-    /// <param name="expected">The value.</param>
+    /// <param name="expected">The number of the value.</param>
     [Theory]
     [MemberData(nameof(DocumentedTransferReasons))]
-    public void TransferReasonOf_DocumentedWord_ReadsAsItsValue(string word, CloudflareTransferReason expected)
+    public void TransferReasonOf_DocumentedWord_ReadsAsItsValue(string word, int expected)
     {
-        Assert.Equal(expected, CloudflareWords.TransferReasonOf(word));
+        Assert.Equal((CloudflareTransferReason)expected, CloudflareWords.TransferReasonOf(word));
     }
 
     /// <summary>The two privacy words read as their values and write back as the same words.</summary>
@@ -120,10 +120,10 @@ public sealed class CloudflareWordsTests
     [Fact]
     public void Tables_HoldAWordForEveryValue()
     {
-        var statuses = DocumentedStatuses.Select(row => (CloudflareDomainStatus)row[1]).Order();
-        var states = DocumentedStates.Select(row => (CloudflareWorkflowState)row[1]).Order();
-        var reasons = DocumentedReasons.Select(row => (CloudflareUnavailableReason)row[1]).Order();
-        var transfer = DocumentedTransferReasons.Select(row => (CloudflareTransferReason)row[1]).Order();
+        var statuses = DocumentedStatuses.Select(row => (CloudflareDomainStatus)(int)row[1]).Order();
+        var states = DocumentedStates.Select(row => (CloudflareWorkflowState)(int)row[1]).Order();
+        var reasons = DocumentedReasons.Select(row => (CloudflareUnavailableReason)(int)row[1]).Order();
+        var transfer = DocumentedTransferReasons.Select(row => (CloudflareTransferReason)(int)row[1]).Order();
 
         Assert.Equal(Enum.GetValues<CloudflareDomainStatus>().Order(), statuses);
         Assert.Equal(Enum.GetValues<CloudflareWorkflowState>().Order(), states);
