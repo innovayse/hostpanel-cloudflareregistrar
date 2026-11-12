@@ -404,16 +404,23 @@ internal sealed class FakeCloudflareServer : HttpMessageHandler
             return isSandbox ? NoRoute() : CheckTransfer(request);
         }
 
-        return rest switch
+        switch (rest)
         {
-            ["registrations"] => RouteRegistrations(request),
-            ["registrations", var name] => RouteRegistration(request, name),
-            ["registrations", var name, "transfer-in"] => isSandbox ? NoRoute() : TransferIn(name),
-            ["registrations", var name, "transfer-in-status"] => isSandbox ? NoRoute() : Status(segments[^1], name),
-            ["registrations", var name, "registration-status" or "update-status"] => Status(segments[^1], name),
-            ["extensions", var extension] => ReadExtension(extension),
-            _ => NoRoute(),
-        };
+            case ["registrations"]:
+                return RouteRegistrations(request);
+            case ["registrations", var name]:
+                return RouteRegistration(request, name);
+            case ["registrations", var name, "transfer-in"]:
+                return isSandbox ? NoRoute() : TransferIn(name);
+            case ["registrations", var name, "transfer-in-status"]:
+                return isSandbox ? NoRoute() : Status(segments[^1], name);
+            case ["registrations", var name, "registration-status" or "update-status"]:
+                return Status(segments[^1], name);
+            case ["extensions", var extension]:
+                return ReadExtension(extension);
+            default:
+                return NoRoute();
+        }
     }
 
     /// <summary>Answers a call on the registrations of the account: the list, or a new registration.</summary>
@@ -628,13 +635,17 @@ internal sealed class FakeCloudflareServer : HttpMessageHandler
     /// <returns>The response.</returns>
     private HttpResponseMessage RouteZones(RecordedRequest request, string[] segments)
     {
-        return segments switch
+        switch (segments)
         {
-            ["zones"] => ListZones(request),
-            ["zones", var zone, "dns_records"] => RouteRecords(request, zone),
-            ["zones", var zone, "dns_records", var id] => RouteRecord(request, zone, id),
-            _ => NoRoute(),
-        };
+            case ["zones"]:
+                return ListZones(request);
+            case ["zones", var zone, "dns_records"]:
+                return RouteRecords(request, zone);
+            case ["zones", var zone, "dns_records", var id]:
+                return RouteRecord(request, zone, id);
+            default:
+                return NoRoute();
+        }
     }
 
     /// <summary>Answers a call on the records of a zone: the read, or a new record.</summary>
