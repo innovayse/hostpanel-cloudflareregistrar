@@ -365,4 +365,19 @@ public sealed class CloudflareHttpTests
         Assert.DoesNotContain("hidden-host", thrown.ToString(), StringComparison.Ordinal);
         Assert.DoesNotContain("socket detail", thrown.ToString(), StringComparison.Ordinal);
     }
+
+    /// <summary>A call that asks for an answer at once carries the preference; any other call carries none.</summary>
+    [Fact]
+    public async Task SendAsync_RespondAsync_CarriesThePreferHeaderOnlyWhenAsked()
+    {
+        var handler = ScriptedHandler.Always(HttpStatusCode.OK, "{}");
+        var plain = Get();
+        var asked = plain with { RespondAsync = true };
+
+        await Http(handler).SendAsync(CloudflareHarness.CheckedConnection(), plain, CancellationToken.None);
+        await Http(handler).SendAsync(CloudflareHarness.CheckedConnection(), asked, CancellationToken.None);
+
+        Assert.Equal(string.Empty, handler.Requests[0].Prefer);
+        Assert.Equal("respond-async", handler.Requests[1].Prefer);
+    }
 }

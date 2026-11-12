@@ -73,4 +73,31 @@ public sealed class CloudflareDomainNameTests
 
         Assert.Null(CloudflareDomainName.TryParse(tooLong));
     }
+
+    /// <summary>The extension of a name is everything after its first label.</summary>
+    /// <param name="name">The name.</param>
+    /// <param name="extension">The extension.</param>
+    [Theory]
+    [InlineData("example.com", "com")]
+    [InlineData("example.co.uk", "co.uk")]
+    [InlineData("example.uk", "uk")]
+    public void Extension_Name_IsEverythingAfterTheFirstLabel(string name, string extension)
+    {
+        Assert.Equal(extension, new CloudflareDomainName(name).Extension);
+    }
+
+    /// <summary>Only the names below uk go without an authorization code.</summary>
+    /// <param name="name">The name.</param>
+    /// <param name="takes">Whether a transfer of the name needs the code.</param>
+    [Theory]
+    [InlineData("example.com", true)]
+    [InlineData("example.uk.com", true)]
+    [InlineData("example.buk", true)]
+    [InlineData("example.uk", false)]
+    [InlineData("example.co.uk", false)]
+    [InlineData("example.org.uk", false)]
+    public void TakesAuthCode_Name_IsFalseOnlyBelowUk(string name, bool takes)
+    {
+        Assert.Equal(takes, new CloudflareDomainName(name).TakesAuthCode);
+    }
 }

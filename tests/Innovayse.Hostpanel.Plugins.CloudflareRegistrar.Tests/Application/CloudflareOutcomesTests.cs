@@ -16,6 +16,7 @@ public sealed class CloudflareOutcomesTests
         [CloudflareRefusal.AccessDenied] = RegistrarRefusalReason.AccessDenied,
         [CloudflareRefusal.NotFound] = RegistrarRefusalReason.Other,
         [CloudflareRefusal.NoSandbox] = RegistrarRefusalReason.Other,
+        [CloudflareRefusal.DomainRejected] = RegistrarRefusalReason.TldNotSupported,
     };
 
     /// <summary>The reason of the contract each reason of a domain check becomes.</summary>
@@ -89,6 +90,7 @@ public sealed class CloudflareOutcomesTests
     [InlineData((int)CloudflareRefusal.NotFound, PanelOperationOutcome.NotFound)]
     [InlineData((int)CloudflareRefusal.NoSandbox, PanelOperationOutcome.NotSupported)]
     [InlineData((int)CloudflareRefusal.AccessDenied, PanelOperationOutcome.Refused)]
+    [InlineData((int)CloudflareRefusal.DomainRejected, PanelOperationOutcome.Refused)]
     public void Failures_EveryRefusal_BecomeTheMatchingOutcome(int refusal, PanelOperationOutcome expected)
     {
         var typed = (CloudflareRefusal)refusal;

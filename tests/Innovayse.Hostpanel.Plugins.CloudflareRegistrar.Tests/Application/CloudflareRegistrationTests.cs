@@ -96,8 +96,8 @@ public sealed class CloudflareRegistrationTests
     }
 
     /// <summary>
-    /// A new domain is read, checked and then registered, once, with the options the host chose; a finished
-    /// registration is answered with its expiry and no polling.
+    /// A new domain is read, its workflow is looked for, its name and extension are checked and then it is registered,
+    /// once, with the options the host chose; a finished registration is answered with its expiry and no polling.
     /// </summary>
     [Fact]
     public async Task RegisterAsync_NewDomain_IsReadCheckedAndRegisteredOnce()
@@ -114,7 +114,9 @@ public sealed class CloudflareRegistrationTests
             new[]
             {
                 "GET " + Registrations + "/example.com",
+                "GET " + Registrations + "/example.com/registration-status",
                 "POST accounts/" + CloudflareHarness.AccountId + "/registrar/domain-check",
+                "GET accounts/" + CloudflareHarness.AccountId + "/registrar/extensions/com",
                 "POST " + Registrations,
             },
             harness.Server.Requests.Select(request => request.Method + " " + request.RoutePath));
@@ -351,6 +353,125 @@ public sealed class CloudflareRegistrationTests
             () => harness.Plugin.RegisterAsync(Register(), CancellationToken.None));
 
         Assert.Equal(CloudflareFailureKind.RateLimited, thrown.Kind);
+        Assert.Empty(harness.Server.Changes);
+    }
+
+    /// <summary>
+    /// The purchase asks Cloudflare to answer at once and let the workflow run, so the connection is not held past the
+    /// deadline; the reads do not.
+    /// </summary>
+    [Fact]
+    public async Task RegisterAsync_NewDomain_AsksForAnAsynchronousAnswerOnThePurchaseOnly()
+    {
+        var harness = new CloudflareHarness();
+
+        await harness.Plugin.RegisterAsync(Register(), CancellationToken.None);
+
+        Assert.Equal("respond-async", Assert.Single(harness.Server.Changes).Prefer);
+        Assert.All(
+            harness.Server.Requests.Where(request => request.Method == HttpMethod.Get),
+            request => Assert.Equal(string.Empty, request.Prefer));
+    }
+
+    /// <summary>
+    /// An earlier attempt whose answer was lost may still be running although the registration does not show: the
+    /// repeat finds the workflow, buys nothing and keeps the host polling.
+    /// </summary>
+    /// <param name="state">The state word of the earlier workflow.</param>
+    [Theory]
+    [InlineData("pending")]
+    [InlineData("in_progress")]
+    [InlineData("action_required")]
+    [InlineData("blocked")]
+    public async Task RegisterAsync_EarlierWorkflowStillGoing_IsAlreadyAppliedAndBuysNothing(string state)
+    {
+        var harness = new CloudflareHarness();
+        harness.Server.StartWorkflow("registration-status", Name, state);
+
+        var result = await harness.Plugin.RegisterAsync(Register(), CancellationToken.None);
+
+        Assert.Equal(PanelOperationOutcome.AlreadyApplied, result.Outcome);
+        Assert.Equal(Name, result.Value?.RegistrarRef);
+        Assert.True(result.Value?.RequiresPolling);
+        Assert.Empty(harness.Server.Changes);
+    }
+
+    /// <summary>An earlier workflow that is over does not stop a new registration.</summary>
+    /// <param name="state">The state word of the earlier workflow.</param>
+    [Theory]
+    [InlineData("failed")]
+    [InlineData("succeeded")]
+    public async Task RegisterAsync_EarlierWorkflowOver_RegistersAgain(string state)
+    {
+        var harness = new CloudflareHarness();
+        harness.Server.StartWorkflow("registration-status", Name, state);
+
+        var result = await harness.Plugin.RegisterAsync(Register(), CancellationToken.None);
+
+        Assert.Equal(PanelOperationOutcome.Succeeded, result.Outcome);
+        Assert.Single(harness.Server.Changes);
+    }
+
+    /// <summary>
+    /// An extension whose registration schema asks for registry specific contact values or for acknowledgements, which
+    /// the plugin does not send, is refused up front instead of being sent to fail.
+    /// </summary>
+    /// <param name="member">The member the schema defines.</param>
+    [Theory]
+    [InlineData("contact_extensions")]
+    [InlineData("acknowledgements")]
+    public async Task RegisterAsync_ExtensionAsksForWhatIsNotSent_IsRefusedAsTldNotSupported(string member)
+    {
+        var harness = new CloudflareHarness();
+        harness.Server.ExtensionMembers["com"] = [member];
+
+        var result = await harness.Plugin.RegisterAsync(Register(), CancellationToken.None);
+
+        Assert.Equal(PanelOperationOutcome.Refused, result.Outcome);
+        Assert.Equal(RegistrarRefusalReason.TldNotSupported, result.Reason);
+        Assert.Empty(harness.Server.Changes);
+    }
+
+    /// <summary>A schema that defines only members the plugin sends does not stop the registration.</summary>
+    [Fact]
+    public async Task RegisterAsync_ExtensionAsksForWhatIsSent_IsRegistered()
+    {
+        var harness = new CloudflareHarness();
+        harness.Server.ExtensionMembers["com"] = ["years", "privacy_mode"];
+
+        var result = await harness.Plugin.RegisterAsync(Register(), CancellationToken.None);
+
+        Assert.Equal(PanelOperationOutcome.Succeeded, result.Outcome);
+        Assert.Single(harness.Server.Changes);
+    }
+
+    /// <summary>The extension asked about is the whole suffix after the first label of the name.</summary>
+    [Fact]
+    public async Task RegisterAsync_NameWithASecondLevelExtension_AsksAboutTheWholeSuffix()
+    {
+        var harness = new CloudflareHarness();
+
+        await harness.Plugin.RegisterAsync(Register(name: "example.co.uk"), CancellationToken.None);
+
+        Assert.Contains(
+            harness.Server.Requests,
+            request => request.RoutePath == "accounts/" + CloudflareHarness.AccountId + "/registrar/extensions/co.uk");
+    }
+
+    /// <summary>A registration whose check Cloudflare rejects with a documented code is a refused extension.</summary>
+    [Fact]
+    public async Task RegisterAsync_CheckRejectedWithADocumentedCode_IsRefusedAsTldNotSupported()
+    {
+        var harness = new CloudflareHarness();
+        harness.Server.Interceptor = request => request.RoutePath.EndsWith("domain-check", StringComparison.Ordinal)
+            ? ScriptedHandler.Reply(
+                HttpStatusCode.BadRequest,
+                "{\"success\":false,\"errors\":[{\"code\":1008,\"message\":\"rejected\"}],\"result\":null}")
+            : null;
+
+        var result = await harness.Plugin.RegisterAsync(Register(), CancellationToken.None);
+
+        Assert.Equal(RegistrarRefusalReason.TldNotSupported, result.Reason);
         Assert.Empty(harness.Server.Changes);
     }
 }

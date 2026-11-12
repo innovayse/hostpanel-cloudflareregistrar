@@ -5,12 +5,15 @@ namespace Innovayse.Hostpanel.Plugins.CloudflareRegistrar.Domain;
 
 /// <summary>An incoming transfer, checked and ready to be sent.</summary>
 /// <param name="Domain">The domain.</param>
-/// <param name="AuthCode">The authorization code of the losing registrar. Secret: the record prints it masked.</param>
+/// <param name="AuthCode">
+/// The authorization code of the losing registrar, or null for a name whose extension has none. Secret: the record
+/// prints it masked.
+/// </param>
 /// <param name="Privacy">Whether WHOIS redaction is wanted once the transfer is complete.</param>
 /// <param name="Contact">The registrant. Personal data: the record prints it masked.</param>
 internal sealed record CloudflareTransfer(
     CloudflareDomainName Domain,
-    string AuthCode,
+    string? AuthCode,
     bool Privacy,
     RegistrarContact Contact)
 {

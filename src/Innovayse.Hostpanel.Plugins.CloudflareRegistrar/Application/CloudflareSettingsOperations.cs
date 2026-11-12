@@ -53,8 +53,8 @@ internal sealed class CloudflareSettingsOperations
     /// <c>Succeeded</c>, <c>AlreadyApplied</c> for a domain already in the state, <c>NotFound</c> or a refusal.
     /// </returns>
     /// <exception cref="CloudflareUnavailableException">
-    /// Cloudflare did not give a usable answer, or the update has not finished or failed; the host retries and the
-    /// retry reads the state again.
+    /// Cloudflare did not give a usable answer, an earlier update is still running, or the update has not finished or
+    /// failed; the host retries and the retry reads the state again.
     /// </exception>
     public async Task<OperationResult<RegistrarRefusalReason>> SetAutoRenewAsync(
         RegistrarFlagContext context,
@@ -71,6 +71,20 @@ internal sealed class CloudflareSettingsOperations
             return OperationResult<RegistrarRefusalReason>.AlreadyDone();
         }
 
+        var earlier = await _api.GetWorkflowAsync(loaded.Connection, loaded.Name, CloudflareWorkflowKind.Update, ct);
+        if (earlier.Refusal is { } earlierRefusal && earlierRefusal != CloudflareRefusal.NotFound)
+        {
+            return CloudflareOutcomes.ActionFailure(earlierRefusal);
+        }
+
+        if (earlier.Refusal is null && earlier.Value.IsUnderWay)
+        {
+            // An update whose answer was lost or timed out is still running: a second one would race it.
+            throw CloudflareUnavailableException.Unexpected(
+                CloudflareOperations.SetAutoRenew,
+                "an earlier update has not finished");
+        }
+
         var reply = await _api.SetAutoRenewAsync(loaded.Connection, loaded.Name, context.Enabled, ct);
         if (reply.Refusal is { } refusal)
         {
@@ -79,10 +93,9 @@ internal sealed class CloudflareSettingsOperations
 
         if (reply.Value.State != CloudflareWorkflowState.Succeeded)
         {
-            throw new CloudflareUnavailableException(
+            throw CloudflareUnavailableException.Unexpected(
                 CloudflareOperations.SetAutoRenew,
-                CloudflareFailureKind.Unexpected,
-                detail: "the update has not succeeded");
+                "the update has not succeeded");
         }
 
         return OperationResult<RegistrarRefusalReason>.Done();

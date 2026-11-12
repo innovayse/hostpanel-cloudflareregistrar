@@ -25,6 +25,12 @@ internal sealed class CloudflareHttp
     /// <summary>The scheme of the authorization header.</summary>
     private const string AuthorizationScheme = "Bearer";
 
+    /// <summary>The name of the header that asks for an answer at once (RFC 7240).</summary>
+    private const string PreferHeader = "Prefer";
+
+    /// <summary>The preference that asks Cloudflare to start a workflow and answer without waiting for it.</summary>
+    private const string RespondAsyncPreference = "respond-async";
+
     /// <summary>The media type of every body, sent and expected.</summary>
     private const string JsonMediaType = "application/json";
 
@@ -139,6 +145,11 @@ internal sealed class CloudflareHttp
         var request = new HttpRequestMessage(call.Method, new Uri(connection.BaseUri, call.PathAndQuery));
         request.Headers.Authorization = new AuthenticationHeaderValue(AuthorizationScheme, connection.Token);
         request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue(JsonMediaType));
+        if (call.RespondAsync)
+        {
+            request.Headers.Add(PreferHeader, RespondAsyncPreference);
+        }
+
         if (call.JsonBody is not null)
         {
             request.Content = new StringContent(call.JsonBody, Encoding.UTF8, JsonMediaType);

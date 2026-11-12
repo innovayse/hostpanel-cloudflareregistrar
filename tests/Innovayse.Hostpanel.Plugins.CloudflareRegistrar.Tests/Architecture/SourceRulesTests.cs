@@ -5,8 +5,8 @@ namespace Innovayse.Hostpanel.Plugins.CloudflareRegistrar.Tests.Architecture;
 
 /// <summary>
 /// The rules of the house that the compiler does not enforce, read from the source files themselves: line endings, line
-/// length, the order of the usings, and the few calls that are never allowed. A test proves it bites by running the
-/// same rule on a text that breaks it.
+/// length (of the markdown too), the order of the usings, and the few calls that are never allowed. A test proves it
+/// bites by running the same rule on a text that breaks it.
 /// </summary>
 public sealed partial class SourceRulesTests
 {
@@ -45,6 +45,15 @@ public sealed partial class SourceRulesTests
         return GeneratedFolders.Any(part => normalized.Contains(part, StringComparison.Ordinal));
     }
 
+    /// <summary>Lists the markdown files of the repository: the ones at its root and the rules.</summary>
+    /// <returns>The full paths.</returns>
+    private static List<string> MarkdownFiles()
+    {
+        var atTheRoot = Directory.EnumerateFiles(RepositoryFiles.Root(), "*.md", SearchOption.TopDirectoryOnly);
+        var rules = Directory.EnumerateFiles(RepositoryFiles.PathOf("rules"), "*.md", SearchOption.AllDirectories);
+        return [.. atTheRoot, .. rules];
+    }
+
     /// <summary>Lists every C# file of the repository that is written by hand.</summary>
     /// <returns>The full paths.</returns>
     private static List<string> AllSourceFiles()
@@ -62,6 +71,31 @@ public sealed partial class SourceRulesTests
             .Where(index => lines[index].Length > MaxLineLength)
             .Select(index => index + 1)
             .ToList();
+    }
+
+    /// <summary>
+    /// Finds the lines of a markdown text that are longer than the limit and could have been wrapped. A table row
+    /// cannot be wrapped, and neither can a line that is one address.
+    /// </summary>
+    /// <param name="text">The text.</param>
+    /// <returns>The numbers of the lines, counting from one.</returns>
+    private static List<int> LongMarkdownLines(string text)
+    {
+        var lines = text.Split('\n');
+        return Enumerable.Range(0, lines.Length)
+            .Where(index => lines[index].Length > MaxLineLength && !IsUnbreakable(lines[index]))
+            .Select(index => index + 1)
+            .ToList();
+    }
+
+    /// <summary>Tells whether a markdown line cannot be wrapped: a table row, or a single address.</summary>
+    /// <param name="line">The line.</param>
+    /// <returns>True for a row of a table and for a line that is one address and nothing else.</returns>
+    private static bool IsUnbreakable(string line)
+    {
+        var trimmed = line.Trim();
+        return trimmed.StartsWith('|')
+            || (trimmed.StartsWith("http", StringComparison.Ordinal) && !trimmed.Contains(' '));
     }
 
     /// <summary>
@@ -106,6 +140,21 @@ public sealed partial class SourceRulesTests
         Assert.Empty(offences);
     }
 
+    /// <summary>No line of a markdown file is longer than 120 characters, except a table row or an address.</summary>
+    [Fact]
+    public void EveryMarkdownFile_FitsInOneHundredTwentyColumns()
+    {
+        var files = MarkdownFiles();
+        var offences = files
+            .Select(path => (path, lines: LongMarkdownLines(File.ReadAllText(path))))
+            .Where(file => file.lines.Count > 0)
+            .Select(file => Path.GetFileName(file.path) + ": " + string.Join(", ", file.lines))
+            .ToList();
+
+        Assert.NotEmpty(files);
+        Assert.Empty(offences);
+    }
+
     /// <summary>The usings of every source file are sorted, the system ones first.</summary>
     [Fact]
     public void EverySourceFile_SortsItsUsings()
@@ -129,6 +178,22 @@ public sealed partial class SourceRulesTests
         Assert.Equal(new[] { 4 }, LongLines(text));
         Assert.NotEmpty(UnsortedUsings(text));
         Assert.Empty(UnsortedUsings("using System;\nusing System.Text;\nusing Alpha;\nusing Zeta;\n"));
+    }
+
+    /// <summary>
+    /// The rule on markdown finds a prose line that is too long, also one that holds an address, and lets a table row
+    /// and a line that is one address pass.
+    /// </summary>
+    [Fact]
+    public void TheMarkdownRule_OnATextThatBreaksIt_FindsOnlyTheLinesThatCouldBeWrapped()
+    {
+        var prose = string.Join(' ', Enumerable.Repeat("word", 30));
+        var withAddress = "See https://example.test/a/b " + prose;
+        var row = "| " + prose + " |";
+        var address = "https://example.test/" + new string('x', MaxLineLength);
+        var text = string.Join('\n', "short", prose, withAddress, row, address, "short");
+
+        Assert.Equal(new[] { 2, 3 }, LongMarkdownLines(text));
     }
 
     /// <summary>Production code never uses the null-forgiving operator.</summary>

@@ -121,7 +121,9 @@ public sealed class CloudflareSecretHandlingTests
             var echo = string.Join(' ', PersonalData) + " " + EppCode + " " + CloudflareHarness.Token;
             harness.Server.Interceptor = request => request.Method == HttpMethod.Get
                 ? null
-                : ScriptedHandler.Reply((HttpStatusCode)status, "{\"errors\":[{\"message\":\"" + echo + "\"}]}");
+                : ScriptedHandler.Reply(
+                    (HttpStatusCode)status,
+                    "{\"success\":false,\"errors\":[{\"code\":10000,\"message\":\"" + echo + "\"}]}");
         }
 
         await RunBusyDayAsync(harness);

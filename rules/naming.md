@@ -28,8 +28,10 @@
 
 ## JSON
 
-Cloudflare's wire names are camelCase, so a `*Wire` record names its members in PascalCase and the one
-serializer setup in `CloudflareJson` turns them into the vendor's names; no member needs an attribute.
+Cloudflare's wire names are snake_case (`domain_name`, `auto_renew`, `result_info`). A `*Wire` record names its
+members in PascalCase and gives each one its vendor name with `[property: JsonPropertyName("...")]`; the one
+serializer setup in `CloudflareJson` keeps the default options, so no naming policy guesses a name. A member that may
+be left out of a body also says so (`JsonIgnore` when writing null). Names are matched case sensitively.
 
 ## Values are never renamed
 

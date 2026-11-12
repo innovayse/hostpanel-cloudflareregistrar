@@ -52,6 +52,7 @@ public sealed class CloudflareTransferTests
             new[]
             {
                 "GET accounts/" + CloudflareHarness.AccountId + "/registrar/registrations/example.com",
+                "GET " + TransferPath + "-status",
                 "POST accounts/" + CloudflareHarness.AccountId + "/registrar/domain-transfer-check",
                 "POST " + TransferPath,
             },
@@ -225,5 +226,97 @@ public sealed class CloudflareTransferTests
         Assert.Equal(PanelOperationOutcome.AlreadyApplied, repeat.Outcome);
         Assert.True(repeat.Value?.RequiresPolling);
         Assert.Single(harness.Server.Changes);
+    }
+
+    /// <summary>The start of the transfer asks Cloudflare to answer at once; the reads and the check do not.</summary>
+    [Fact]
+    public async Task TransferAsync_NewDomain_AsksForAnAsynchronousAnswerOnTheStartOnly()
+    {
+        var harness = new CloudflareHarness();
+
+        await harness.Plugin.TransferAsync(Transfer(), CancellationToken.None);
+
+        Assert.Equal("respond-async", Assert.Single(harness.Server.Changes).Prefer);
+        Assert.Single(harness.Server.Requests, request => request.Prefer.Length > 0);
+    }
+
+    /// <summary>
+    /// A transfer whose answer was lost may be under way although the registration does not show: the repeat finds the
+    /// workflow, starts nothing and keeps the host polling.
+    /// </summary>
+    /// <param name="state">The state word of the earlier workflow.</param>
+    [Theory]
+    [InlineData("pending")]
+    [InlineData("in_progress")]
+    [InlineData("action_required")]
+    [InlineData("blocked")]
+    public async Task TransferAsync_EarlierTransferStillGoing_IsAlreadyAppliedAndStartsNothing(string state)
+    {
+        var harness = new CloudflareHarness();
+        harness.Server.StartWorkflow("transfer-in-status", Name, state);
+
+        var result = await harness.Plugin.TransferAsync(Transfer(), CancellationToken.None);
+
+        Assert.Equal(PanelOperationOutcome.AlreadyApplied, result.Outcome);
+        Assert.True(result.Value?.RequiresPolling);
+        Assert.Empty(harness.Server.Changes);
+    }
+
+    /// <summary>An earlier transfer workflow that failed does not stop a new one.</summary>
+    [Fact]
+    public async Task TransferAsync_EarlierTransferFailed_StartsAgain()
+    {
+        var harness = new CloudflareHarness();
+        harness.Server.StartWorkflow("transfer-in-status", Name, "failed");
+
+        var result = await harness.Plugin.TransferAsync(Transfer(), CancellationToken.None);
+
+        Assert.Equal(PanelOperationOutcome.Succeeded, result.Outcome);
+        Assert.Single(harness.Server.Changes);
+    }
+
+    /// <summary>
+    /// A name below uk has no authorization code at its registry, so the transfer needs none and sends none, whether
+    /// the host holds a code or not.
+    /// </summary>
+    /// <param name="code">The code the host holds; empty for none.</param>
+    [Theory]
+    [InlineData("")]
+    [InlineData(Code)]
+    public async Task TransferAsync_UkName_NeedsNoCodeAndSendsNone(string code)
+    {
+        var harness = new CloudflareHarness();
+        var context = new RegistrarTransferContext(
+            CloudflareHarness.Connection(),
+            "example.co.uk",
+            code,
+            true,
+            FakeContacts.Host());
+
+        var result = await harness.Plugin.TransferAsync(context, CancellationToken.None);
+
+        Assert.Equal(PanelOperationOutcome.Succeeded, result.Outcome);
+        Assert.All(
+            harness.Server.Requests.Where(request => request.Method == HttpMethod.Post),
+            request => Assert.DoesNotContain("auth_code", request.Body, StringComparison.Ordinal));
+        Assert.Single(harness.Server.Changes);
+    }
+
+    /// <summary>Every other name still needs the code: without one it is refused before anything is sent.</summary>
+    [Fact]
+    public async Task TransferAsync_NameWithoutUkAndWithoutACode_IsRefused()
+    {
+        var harness = new CloudflareHarness();
+        var context = new RegistrarTransferContext(
+            CloudflareHarness.Connection(),
+            "example.uk.com",
+            string.Empty,
+            true,
+            FakeContacts.Host());
+
+        var result = await harness.Plugin.TransferAsync(context, CancellationToken.None);
+
+        Assert.Equal(RegistrarRefusalReason.EppCodeInvalid, result.Reason);
+        Assert.Empty(harness.Server.Requests);
     }
 }

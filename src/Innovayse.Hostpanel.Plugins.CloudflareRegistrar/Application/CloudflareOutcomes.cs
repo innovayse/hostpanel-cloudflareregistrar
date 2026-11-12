@@ -13,8 +13,9 @@ internal static class CloudflareOutcomes
     /// <summary>Gets the SDK's refusal reason for a refusal.</summary>
     /// <param name="refusal">The refusal.</param>
     /// <returns>
-    /// Access denied for a rejected token. A missing domain is not a refusal and a missing sandbox call is not
-    /// supported; both are answered before this is asked, so they map to the generic reason only as a last resort.
+    /// Access denied for a rejected token, top level domain not supported for a name the domain check rejected. A
+    /// missing domain is not a refusal and a missing sandbox call is not supported; both are answered before this is
+    /// asked, so they map to the generic reason only as a last resort.
     /// </returns>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="refusal"/> is not a defined value.</exception>
     public static RegistrarRefusalReason ReasonOf(CloudflareRefusal refusal)
@@ -24,6 +25,7 @@ internal static class CloudflareOutcomes
             CloudflareRefusal.AccessDenied => RegistrarRefusalReason.AccessDenied,
             CloudflareRefusal.NotFound => RegistrarRefusalReason.Other,
             CloudflareRefusal.NoSandbox => RegistrarRefusalReason.Other,
+            CloudflareRefusal.DomainRejected => RegistrarRefusalReason.TldNotSupported,
             _ => throw new ArgumentOutOfRangeException(nameof(refusal), refusal, "Not a Cloudflare refusal."),
         };
     }

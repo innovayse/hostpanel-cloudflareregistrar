@@ -15,13 +15,23 @@ All notable changes to this plugin are documented here. The format follows
   of a registration for the host to poll, switches the automatic renewal, and lists, adds, changes and removes DNS
   records through the zone API.
 - Only calls that Cloudflare documents are made. Renewal, the authorization code, the contact, the name servers, the
-  registrar lock, WHOIS privacy and the price list have no call in the Registrar API, so they answer not supported, after
-  a read that still tells a domain the account does not hold. A lock or a privacy that is already as wanted is answered
-  as applied.
-- A refusal is placed only from the reasons the documentation lists: the reasons of a domain check and of a transfer
-  check, and 401 and 403 for a rejected token. A 404 on the read of one registration means the account does not hold it.
-  Anything else, including the failure of a registration workflow, whose reason is not documented, throws, so the host
-  retries after it has read the state again.
+  registrar lock, WHOIS privacy and the price list have no call in the Registrar API, so they answer not supported,
+  after a read that still tells a domain the account does not hold. A lock or a privacy that is already as wanted is
+  answered as applied.
+- A refusal is placed only from what the documentation lists: the reasons of a domain check and of a transfer check,
+  and the HTTP status together with the numeric code of Cloudflare's envelope, in one fixed table (401 and 403 for a
+  rejected token, 404 for a domain, a workflow or an extension the account does not hold, and the codes 1006, 1007 and
+  1008 of the domain check). The message of an error is never read. A body that is not the envelope of a failed call
+  is not a refusal, and a success status with `success` false is not trusted. Anything else, including the failure of
+  a registration workflow, whose reason is not documented, throws, so the host retries after it has read the state
+  again.
+- A registration, a transfer and an update send `Prefer: respond-async`, and a repeat after a lost or timed out answer
+  reads the status of the workflow (`registration-status`, `transfer-in-status`, `update-status`), so the earlier
+  order is found and nothing is bought twice.
+- The removal of a DNS record counts only when the answer carries the identifier of the record that was sent.
+- A transfer of a name below `.uk` needs no authorization code and sends none.
+- An extension whose registration schema asks for contact values or acknowledgements that the plugin does not send is
+  refused as not supported before anything is bought.
 - The endpoint is fixed to `api.cloudflare.com` on port 443. The API token goes in the authorization header only. The
   test mode selects the Registrar sandbox on the same host; the zone API and the transfer have no sandbox, so those
   answer not supported in test mode and nothing is sent.

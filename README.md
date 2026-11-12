@@ -4,9 +4,9 @@
 [Documentation](https://hostpanel.innovayse.com/docs/)
 
 A domain registrar plugin for [Hostpanel](https://github.com/innovayse/hostpanel) that works with domains held at
-[Cloudflare Registrar](https://developers.cloudflare.com/registrar/). Owned and published by Innovayse. It is an external
-plugin: a separate .NET class library that references only the published `Hostpanel.Sdk` package and implements
-`IRegistrarOperationsPlugin`.
+[Cloudflare Registrar](https://developers.cloudflare.com/registrar/). Owned and published by Innovayse. It is an
+external plugin: a separate .NET class library that references only the published `Hostpanel.Sdk` package and
+implements `IRegistrarOperationsPlugin`.
 
 - Plugin id: `cloudflareregistrar`, type `Registrar`, capability `registrarOperations`, manifest version 2.
 - SDK: `Hostpanel.Sdk` **3.6.0** from nuget.org, pinned in `Directory.Packages.props`.
@@ -24,10 +24,10 @@ first call and on every repeat. The calls are the ones of the
 | Operation | How |
 |---|---|
 | Check availability | `POST /accounts/{account_id}/registrar/domain-check`. A name is available when the check says it is registrable at the standard tier. A name that is taken, or premium priced (which the API does not register), is not available. An extension the API does not sell is refused as `TldNotSupported`. |
-| Register | Reads `GET .../registrations/{domain}` first: a domain the account holds is `AlreadyApplied` with its reference and nothing is bought. Then the domain check, then `POST .../registrations`. A workflow that finished is answered with its expiry; one that is still running keeps the host polling. |
-| Transfer in | Reads the registration first, then asks `POST .../domain-transfer-check`, which only reads, and starts `POST .../registrations/{domain}/transfer-in` only when the check allows it. The answer keeps the host polling. |
+| Register | Reads `GET .../registrations/{domain}` first: a domain the account holds is `AlreadyApplied` with its reference and nothing is bought. A domain that is not shown yet is looked up in `GET .../registrations/{domain}/registration-status`: a workflow that is still going is `AlreadyApplied` too and keeps the host polling. Then the domain check, then `GET .../extensions/{extension}` (see below), then `POST .../registrations` with `Prefer: respond-async`. A workflow that finished is answered with its expiry; one that is still running keeps the host polling. |
+| Transfer in | Reads the registration first, then `GET .../registrations/{domain}/transfer-in-status` for a transfer that is still going, then asks `POST .../domain-transfer-check`, which only reads, and starts `POST .../registrations/{domain}/transfer-in` with `Prefer: respond-async` only when the check allows it. The answer keeps the host polling. A name below `.uk` has no authorization code: none is needed and none is sent. |
 | Check an order | `GET .../registrations/{domain}`. Active ends the polling, `registration_pending` and `transfer_pending` keep it going, and expired, suspended, redemption and pending delete are refused. |
-| Auto renewal | `PATCH .../registrations/{domain}` with `auto_renew`, after reading the registration. A state that is already as wanted is `AlreadyApplied`. |
+| Auto renewal | `PATCH .../registrations/{domain}` with `auto_renew` and `Prefer: respond-async`, after reading the registration and `GET .../registrations/{domain}/update-status`. A state that is already as wanted is `AlreadyApplied`; an earlier update that is still going makes the call throw, so the host retries once it is over. |
 | Registrar lock, WHOIS privacy, prepare an outgoing transfer | Read only: a registration already in the wanted state is `AlreadyApplied`, anything else is `NotSupported` (see below). |
 | DNS records | The zone is found with `GET /zones?name=&account.id=`, then `GET`, `POST`, `PATCH` and `DELETE` on `/zones/{zone_id}/dns_records`. See below. |
 | Test the connection | `GET .../registrations?per_page=1`. Connected, authentication failed (401 or 403), not configured (no account identifier or token saved) or unreachable. It makes up no version and no count. |
@@ -50,6 +50,9 @@ value 1); otherwise it must be 60 to 86400 seconds. The text of a TXT record is 
 and read back from any number of them. A name in the contract is relative to the zone (`@` for the zone itself) and is
 sent as the complete name. The zone is read page by page, 100 records at a time, up to 100 pages.
 
+A change of a record counts only when the answer carries the identifier of the record that was sent: the record itself
+for a change, and `{"id": ...}` for a removal. An answer about another record throws.
+
 The zone API has no sandbox. In test mode every record operation is `NotSupported` and nothing is sent.
 
 ### Not offered
@@ -65,8 +68,8 @@ answer:
 - **Contact.** No call reads the contact of a registration, and the guide lists contact updates among the functions not
   yet available. A registration is made with the contact the host sends, as the registrant.
 - **Name servers.** Every domain at Cloudflare Registrar uses the name servers Cloudflare assigns to its zone
-  ([FAQ](https://developers.cloudflare.com/registrar/faq/)), and the API has no call to change them. The name servers the
-  host sends with a registration are not sent.
+  ([FAQ](https://developers.cloudflare.com/registrar/faq/)), and the API has no call to change them. The name servers
+  the host sends with a registration are not sent.
 - **Lock and WHOIS privacy.** The update call accepts `auto_renew` only ("This endpoint currently supports updating
   `auto_renew` only"). The registration shows both, so a registration already in the wanted state is `AlreadyApplied`;
   the privacy is chosen with the registration or the transfer (`privacy_mode`).
@@ -81,6 +84,18 @@ answer:
 
 Premium domains are not registered: the API does not support them and says so in the check.
 
+### Extensions the plugin cannot register
+
+The registration schema of an extension (`GET .../extensions/{extension}`, member `registration_schema`) says what a
+registration on it has to carry. The plugin sends the domain name, the term, the two options and the registrant. When
+the schema defines `contact_extensions` (the registry specific contact values, for example the nexus fields of `.us`,
+the registrant type of `.uk` or the legal type of `.ca`) or `acknowledgements`, the plugin cannot make the
+registration complete, so it refuses with `TldNotSupported` before it buys anything, instead of sending a request that
+Cloudflare would answer with a 4XX again and again. The extension asked about is everything after the first label of
+the name (`com` for `example.com`, `co.uk` for `example.co.uk`); an extension Cloudflare does not know is refused
+the same way. Which extensions that excludes is Cloudflare's to say and can change; read the schema of an extension
+with the call above to see it. The plugin reads it on every registration and keeps no list of its own.
+
 ### Refusals and the answers that throw
 
 A refusal is an outcome, and it is placed only from what the documentation gives for it:
@@ -94,10 +109,22 @@ A refusal is an outcome, and it is placed only from what the documentation gives
   `registry_status`, `domain_outside_transfer_window`, `domain_max_term`, `dnssec_enabled`, `zone_not_found`,
   `zone_status_invalid`, `invalid_zone_plan`, `domain_unsupported`) is `TransferNotAllowed`. When several apply the code
   comes first, then the extension.
-- The status 401 or 403 is `AccessDenied`. A 404 on the read of one registration means the account does not hold it.
+- The status 401 or 403 is `AccessDenied`. A 404 on the read of one registration, of the status of a workflow or of
+  an extension means the account does not hold it. The documented codes 1006, 1007 and 1008 of a 400 on the domain
+  check mean the check rejected the name, which is `TldNotSupported`.
+- An extension whose registration schema asks for registry specific contact values (`contact_extensions`) or for
+  acknowledgements (`acknowledgements`), which the plugin does not send, is `TldNotSupported`, before anything is
+  bought. See "Extensions the plugin cannot register".
 - Input the documentation rules out is refused before anything is sent: a period outside 1 to 10 years, a contact
   without a street, a city, a state, a postal code, a two letter country, or a phone number of the form
   `+{code}.{number}`, and a DNS record of a type or with a time to live the plugin cannot write.
+
+A refusal is placed from the HTTP status and the numeric error code of Cloudflare's envelope (`success`, `errors`,
+`messages`, `result`), in one fixed table, and only when the body really is the envelope of a failed call: `success`
+is false and at least one error has an integer `code`. The message of an error is never read, logged or used for a
+decision. The table holds 401 and 403 (any code), 404 (any code, on the reads that can tell) and 400 with the codes
+1006, 1007 and 1008. A 404 whose body is not such an envelope, such as the page of a gateway, is not the absence of a
+domain. A success status with `success` false is not trusted either.
 
 Everything else throws a `CloudflareUnavailableException` whose `Kind` is one of `RateLimited` (429), `ServerError`
 (5xx), `Unreachable`, `TimedOut`, `TooLarge`, `RedirectedAway` or `Unexpected`. `Unexpected` covers an answer that is
@@ -114,9 +141,15 @@ is passed on.
 
 - **State first.** Every change reads what the account holds before it sends anything, so a retry after a lost answer
   finds the work done. A registration or a transfer looks at the account before it orders.
-- **A workflow is not waited for.** Registrations, transfers and updates are workflows at Cloudflare. A registration or a
-  transfer that is still running keeps the host polling with `CheckDomainActive`; an update that has not succeeded throws,
-  and the retry reads the state again.
+- **The status of the workflow too.** A registration may not show in the account while its workflow is running, so a
+  registration, a transfer or an update that finds nothing reads the status of its workflow
+  (`registration-status`, `transfer-in-status`, `update-status`). A workflow that is still going (pending, in
+  progress, action required or blocked) is the earlier attempt: nothing is ordered twice. One that succeeded or failed
+  does not stop a new order.
+- **A workflow is not waited for.** Registrations, transfers and updates are workflows at Cloudflare, and the calls
+  that start them send `Prefer: respond-async`, so the connection is not held past the deadline of 30 seconds and the
+  answer is not lost to it. A registration or a transfer that is still running keeps the host polling with
+  `CheckDomainActive`; an update that has not succeeded throws, and the retry reads the state again.
 - **Bounded reads.** A whole call runs under one deadline of 30 seconds on the plugin's `TimeProvider`, and an answer
   longer than 4 MiB, announced by its length or found while reading, is not read to the end. An answer that did not come
   from the host, scheme and port of the API (a redirect the transport followed) is not trusted, and a connection that
@@ -143,10 +176,10 @@ Create the token in the Cloudflare dashboard with the permissions the documentat
   permissions"), for everything but the DNS records;
 - for the DNS records, Zone read (for `GET /zones`) and DNS write (for the record calls), on the zones of the domains.
 
-The endpoint is fixed to `https://api.cloudflare.com/client/v4/` on port 443. The saved address (`ApiUrl`) is not used to
-build a call; it is accepted only when it is empty or names that host (plain https, default port, no user information,
-query or fragment, and the path of the API or none), and anything else is refused (`AccessDenied`, or `NotConfigured`
-for the connection test).
+The endpoint is fixed to `https://api.cloudflare.com/client/v4/` on port 443. The saved address (`ApiUrl`) is not
+used to build a call; it is accepted only when it is empty or names that host (plain https, default port, no user
+information, query or fragment, and the path of the API or none), and anything else is refused (`AccessDenied`, or
+`NotConfigured` for the connection test).
 
 The live Registrar (`.../registrar/...`) and the sandbox (`.../registrar-sandbox/...`) are told apart by the path alone.
 `CloudflareConnection.TryCreate` picks the environment in one place: with the test mode on every call goes to the
@@ -162,13 +195,20 @@ that are still unverified; check them in the sandbox before the first release:
 - The Registrar API is in beta. The guide lists transfers among the functions "not yet available through the API", while
   the API reference documents `transfer-in`, `transfer-in-status` and `domain-transfer-check`. The plugin follows the
   reference.
-- The permission the Registrar calls need is named "Registrar write" in the guide; the page of the token permissions does
-  not list it, so the exact name in the token form is unverified.
+- The permission the Registrar calls need is named "Registrar write" in the guide; the page of the token permissions
+  does not list it, so the exact name in the token form is unverified.
 - The host maps `api_username` to the connection's account name, `api_key` to its API key and `test_mode` to its test
   mode, and passes no address.
-- `GET .../registrations/{domain}` answers a domain the account does not hold with a 404. The schema documents only a
-  generic 4XX failure and no error code, and the plugin reads no code. Every first registration depends on it.
-- 401 and 403 are the answers to a token that is not accepted or not allowed; the schema gives no status for them.
+- `GET .../registrations/{domain}` answers a domain the account does not hold with a 404 and the envelope of a failed
+  call (the schema shows "Domain not found" with the code 10000 under its 4XX answer and names no status). The same
+  holds for the three status reads and for the extension read. Every first registration depends on it.
+- 401 and 403 are the answers to a token that is not accepted or not allowed, with an envelope of any integer code; the
+  schema gives no status for it.
+- The registration schema of an extension lists `contact_extensions` and `acknowledgements` among its `properties`
+  or its `required` members when the extension needs them. The schema only says the member is a JSON Schema, so the
+  exact shape is unverified.
+- The status of a workflow answers 404 until the first workflow of that kind exists, and the status of the latest one
+  afterwards; an old workflow that succeeded or failed is not the earlier attempt.
 - The sandbox has the same calls and answers as the live Registrar for the calls it lists (domain check, list, create,
   read and update of a registration), and holds no transfer in.
 - A succeeded registration workflow carries the finished registration in `context.registration`, as the guide's example

@@ -29,30 +29,27 @@ internal static class CloudflareAvailabilityReader
         var entry = (wire.Domains ?? [])
             .OfType<CloudflareCheckedDomainWire>()
             .FirstOrDefault(candidate => CloudflareDomainName.TryParse(candidate.Name) == domain)
-            ?? throw Unexpected(operation, "the answer holds no entry for the name");
+            ?? throw CloudflareUnavailableException.Unexpected(operation, "the answer holds no entry for the name");
         var registrable = entry.Registrable
-            ?? throw Unexpected(operation, "the entry does not say whether the name is registrable");
+            ?? throw CloudflareUnavailableException.Unexpected(
+                operation,
+                "the entry does not say whether the name is registrable");
         if (!registrable)
         {
             return new CloudflareAvailability(
                 CloudflareWords.ReasonOf(entry.Reason)
-                ?? throw Unexpected(operation, "the entry has a reason that is not documented"));
+                ?? throw CloudflareUnavailableException.Unexpected(
+                    operation,
+                    "the entry has a reason that is not documented"));
         }
 
         return entry.Tier switch
         {
             CloudflareWords.StandardTier => new CloudflareAvailability(null),
             CloudflareWords.PremiumTier => new CloudflareAvailability(CloudflareUnavailableReason.DomainPremium),
-            _ => throw Unexpected(operation, "the entry has a tier that is not documented"),
+            _ => throw CloudflareUnavailableException.Unexpected(
+                operation,
+                "the entry has a tier that is not documented"),
         };
-    }
-
-    /// <summary>Builds the exception for an answer that is not what the documentation describes.</summary>
-    /// <param name="operation">The name of the operation.</param>
-    /// <param name="detail">A fixed phrase that says what was wrong.</param>
-    /// <returns>The exception.</returns>
-    private static CloudflareUnavailableException Unexpected(string operation, string detail)
-    {
-        return new CloudflareUnavailableException(operation, CloudflareFailureKind.Unexpected, detail: detail);
     }
 }

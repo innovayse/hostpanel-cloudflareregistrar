@@ -1,5 +1,4 @@
 using Innovayse.Hostpanel.Plugins.CloudflareRegistrar.Domain;
-using Innovayse.Hostpanel.Plugins.CloudflareRegistrar.Domain.Enums;
 using Innovayse.Hostpanel.Plugins.CloudflareRegistrar.Infrastructure.Wire;
 
 namespace Innovayse.Hostpanel.Plugins.CloudflareRegistrar.Infrastructure.Mapping;
@@ -34,10 +33,9 @@ internal static class CloudflareZoneReader
 
         if (matches.Count > 1 || matches[0].Id is not { } id || !CloudflareConnection.IsIdentifier(id))
         {
-            throw new CloudflareUnavailableException(
+            throw CloudflareUnavailableException.Unexpected(
                 operation,
-                CloudflareFailureKind.Unexpected,
-                detail: "the answer holds no single zone with a usable identifier");
+                "the answer holds no single zone with a usable identifier");
         }
 
         return new CloudflareZone(id, domain);

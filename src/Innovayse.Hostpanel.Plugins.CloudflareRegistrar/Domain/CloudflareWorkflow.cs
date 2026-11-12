@@ -11,4 +11,11 @@ namespace Innovayse.Hostpanel.Plugins.CloudflareRegistrar.Domain;
 /// When the registration ends, as the finished registration the workflow carries says, or null while the workflow has
 /// not produced one.
 /// </param>
-internal sealed record CloudflareWorkflow(CloudflareWorkflowState State, DateTimeOffset? ExpiresAt);
+internal sealed record CloudflareWorkflow(CloudflareWorkflowState State, DateTimeOffset? ExpiresAt)
+{
+    /// <summary>
+    /// Gets a value that says whether the workflow is still going: it neither succeeded nor failed, so an order that
+    /// started it must not be placed again.
+    /// </summary>
+    public bool IsUnderWay => State is not (CloudflareWorkflowState.Succeeded or CloudflareWorkflowState.Failed);
+}

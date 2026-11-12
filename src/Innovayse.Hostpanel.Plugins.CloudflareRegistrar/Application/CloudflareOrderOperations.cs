@@ -9,8 +9,9 @@ namespace Innovayse.Hostpanel.Plugins.CloudflareRegistrar.Application;
 
 /// <summary>
 /// The operations that sell a domain: availability, registration, transfer in, and the check on an order that is still
-/// being worked on. Every one reads what the account holds first, so a repeat after a lost answer never buys the same
-/// thing twice. Cloudflare has no renewal call, so renewal is not here.
+/// being worked on. Every one reads what the account holds first, and an order also reads the status of its workflow,
+/// which exists before the registration shows, so a repeat after a lost or timed out answer never buys the same thing
+/// twice. Cloudflare has no renewal call, so renewal is not here.
 /// </summary>
 internal sealed class CloudflareOrderOperations
 {
@@ -72,8 +73,10 @@ internal sealed class CloudflareOrderOperations
     /// <param name="context">The account, the name, the period, the options and the contact.</param>
     /// <param name="ct">Cancellation token.</param>
     /// <returns>
-    /// The order, <c>AlreadyApplied</c> for a domain the account holds, or a refusal. The name servers of the context
-    /// are not sent: every domain at Cloudflare Registrar uses Cloudflare's own.
+    /// The order, <c>AlreadyApplied</c> for a domain the account holds or one whose registration is under way, or a
+    /// refusal; top level domain not supported for an extension whose registration schema asks for registry specific
+    /// contact values or acknowledgements, which the plugin does not send. The name servers of the context are not
+    /// sent: every domain at Cloudflare Registrar uses Cloudflare's own.
     /// </returns>
     /// <exception cref="CloudflareUnavailableException">
     /// Cloudflare did not give a usable answer, or the registration workflow failed with a reason the API does not
@@ -103,7 +106,7 @@ internal sealed class CloudflareOrderOperations
             return Refused(RegistrarRefusalReason.ContactInvalid);
         }
 
-        if (await AnswerFromHeldAsync(connection, domain, ct) is { } held)
+        if (await AnswerFromHeldAsync(connection, domain, CloudflareWorkflowKind.Registration, ct) is { } held)
         {
             return held;
         }
@@ -117,6 +120,11 @@ internal sealed class CloudflareOrderOperations
         if (check.Value.Reason is { } reason)
         {
             return Refused(CloudflareOutcomes.RegistrationReasonOf(reason));
+        }
+
+        if (await RefuseUnsupportedExtensionAsync(connection, domain, ct) is { } unsupported)
+        {
+            return unsupported;
         }
 
         var registration = new CloudflareRegistration(
@@ -136,7 +144,8 @@ internal sealed class CloudflareOrderOperations
     /// <param name="ct">Cancellation token.</param>
     /// <returns>
     /// The order, <c>AlreadyApplied</c> for a transfer under way or done, <c>NotSupported</c> in test mode, or a
-    /// refusal that a read only transfer check gave for a documented reason.
+    /// refusal that a read only transfer check gave for a documented reason. A name below <c>.uk</c> needs no
+    /// authorization code and none is sent for it; every other name without one is refused.
     /// </returns>
     /// <exception cref="CloudflareUnavailableException">
     /// Cloudflare did not give a usable answer, or the transfer workflow failed with a reason the API does not
@@ -161,7 +170,7 @@ internal sealed class CloudflareOrderOperations
             return Refused(RegistrarRefusalReason.DomainUnavailable);
         }
 
-        if (string.IsNullOrWhiteSpace(context.EppCode))
+        if (domain.TakesAuthCode && string.IsNullOrWhiteSpace(context.EppCode))
         {
             return Refused(RegistrarRefusalReason.EppCodeInvalid);
         }
@@ -171,12 +180,13 @@ internal sealed class CloudflareOrderOperations
             return Refused(RegistrarRefusalReason.ContactInvalid);
         }
 
-        if (await AnswerFromHeldAsync(connection, domain, ct) is { } held)
+        if (await AnswerFromHeldAsync(connection, domain, CloudflareWorkflowKind.Transfer, ct) is { } held)
         {
             return held;
         }
 
-        var authCode = context.EppCode.Trim();
+        // The registry of a .uk name has no authorization code, so none is sent whatever the host holds.
+        var authCode = domain.TakesAuthCode ? context.EppCode.Trim() : null;
         var check = await _api.CheckTransferAsync(connection, domain, authCode, ct);
         if (check.Refusal is { } checkRefusal)
         {
@@ -217,26 +227,89 @@ internal sealed class CloudflareOrderOperations
     /// <summary>Answers an order from what the account holds, when it holds the domain.</summary>
     /// <param name="connection">The account.</param>
     /// <param name="domain">The domain about to be ordered.</param>
+    /// <param name="kind">The kind of workflow the order starts.</param>
     /// <param name="ct">Cancellation token.</param>
     /// <returns>
-    /// <c>AlreadyApplied</c> with the order of a domain the account holds, a refusal when it holds one that is not
-    /// active and not on its way to be, or when the read was refused, and null when the account holds nothing under
-    /// the name and the order may go on.
+    /// <c>AlreadyApplied</c> with the order of a domain the account holds, or of one whose workflow is still going
+    /// although the registration does not show yet; a refusal when the account holds one that is not active and not on
+    /// its way to be, or when a read was refused; and null when the account holds nothing under the name and the order
+    /// may go on.
     /// </returns>
     private async Task<ValueResult<RegistrarOrder, RegistrarRefusalReason>?> AnswerFromHeldAsync(
         CloudflareConnection connection,
         CloudflareDomainName domain,
+        CloudflareWorkflowKind kind,
         CancellationToken ct)
     {
         var held = await _api.GetRegistrationAsync(connection, domain, ct);
         if (held.Refusal is { } refusal)
         {
-            return refusal == CloudflareRefusal.NotFound ? null : CloudflareOutcomes.Refused<RegistrarOrder>(refusal);
+            return refusal == CloudflareRefusal.NotFound
+                ? await AnswerFromWorkflowAsync(connection, domain, kind, ct)
+                : CloudflareOutcomes.Refused<RegistrarOrder>(refusal);
         }
 
         return IsHeld(held.Value.Status)
             ? ValueResult<RegistrarOrder, RegistrarRefusalReason>.AlreadyDone(OrderOf(held.Value))
             : Refused(RegistrarRefusalReason.Other);
+    }
+
+    /// <summary>
+    /// Answers an order from the status of its workflow, for a domain whose registration does not show yet: an earlier
+    /// attempt whose answer was lost or timed out may still be running.
+    /// </summary>
+    /// <param name="connection">The account.</param>
+    /// <param name="domain">The domain about to be ordered.</param>
+    /// <param name="kind">The kind of workflow the order starts.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>
+    /// <c>AlreadyApplied</c> with an order that keeps the host polling when the workflow is still going, a refusal when
+    /// the read was refused, and null when the domain never had a workflow or the last one is over, so the order may
+    /// go on.
+    /// </returns>
+    private async Task<ValueResult<RegistrarOrder, RegistrarRefusalReason>?> AnswerFromWorkflowAsync(
+        CloudflareConnection connection,
+        CloudflareDomainName domain,
+        CloudflareWorkflowKind kind,
+        CancellationToken ct)
+    {
+        var workflow = await _api.GetWorkflowAsync(connection, domain, kind, ct);
+        if (workflow.Refusal is { } refusal)
+        {
+            return refusal == CloudflareRefusal.NotFound ? null : CloudflareOutcomes.Refused<RegistrarOrder>(refusal);
+        }
+
+        return workflow.Value.IsUnderWay
+            ? ValueResult<RegistrarOrder, RegistrarRefusalReason>.AlreadyDone(
+                new RegistrarOrder(domain.Name, null, true))
+            : null;
+    }
+
+    /// <summary>
+    /// Refuses a registration the plugin cannot make complete: the registration schema of the extension asks for
+    /// registry specific contact values or acknowledgements, and the plugin sends neither.
+    /// </summary>
+    /// <param name="connection">The account.</param>
+    /// <param name="domain">The domain about to be registered.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>
+    /// A refusal: top level domain not supported when the schema asks for what the plugin does not send or Cloudflare
+    /// does not know the extension, or the refusal of the read; null when the registration may go on.
+    /// </returns>
+    private async Task<ValueResult<RegistrarOrder, RegistrarRefusalReason>?> RefuseUnsupportedExtensionAsync(
+        CloudflareConnection connection,
+        CloudflareDomainName domain,
+        CancellationToken ct)
+    {
+        var extension = await _api.GetExtensionAsync(connection, domain, ct);
+        if (extension.Refusal is { } refusal)
+        {
+            return refusal == CloudflareRefusal.NotFound
+                ? Refused(RegistrarRefusalReason.TldNotSupported)
+                : CloudflareOutcomes.Refused<RegistrarOrder>(refusal);
+        }
+
+        return extension.Value.CanBeRegistered ? null : Refused(RegistrarRefusalReason.TldNotSupported);
     }
 
     /// <summary>Tells whether a registration is one the account has, or is about to have.</summary>
@@ -285,10 +358,9 @@ internal sealed class CloudflareOrderOperations
     {
         if (workflow.State == CloudflareWorkflowState.Failed)
         {
-            throw new CloudflareUnavailableException(
+            throw CloudflareUnavailableException.Unexpected(
                 operation,
-                CloudflareFailureKind.Unexpected,
-                detail: "the workflow failed for a reason the API does not document");
+                "the workflow failed for a reason the API does not document");
         }
 
         var finished = workflow.State == CloudflareWorkflowState.Succeeded;

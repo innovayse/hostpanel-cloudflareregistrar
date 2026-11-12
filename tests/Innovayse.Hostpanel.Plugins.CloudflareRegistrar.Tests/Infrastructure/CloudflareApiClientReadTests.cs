@@ -61,7 +61,9 @@ public sealed class CloudflareApiClientReadTests
     [Fact]
     public async Task GetRegistrationAsync_NotFound_IsAbsence()
     {
-        var rig = ClientRig.Answering(HttpStatusCode.NotFound, "{\"success\":false}");
+        var rig = ClientRig.Answering(
+            HttpStatusCode.NotFound,
+            "{\"success\":false,\"errors\":[{\"code\":10000,\"message\":\"Domain not found\"}],\"result\":null}");
 
         var reply = await rig.Client.GetRegistrationAsync(rig.Connection, rig.Domain, CancellationToken.None);
 
@@ -275,5 +277,19 @@ public sealed class CloudflareApiClientReadTests
 
         await Assert.ThrowsAsync<CloudflareUnavailableException>(
             () => rig.Client.GetRecordsAsync(rig.Connection, zone, null, CancellationToken.None));
+    }
+
+    /// <summary>A transfer check of a name whose extension has no authorization code sends no code.</summary>
+    [Fact]
+    public async Task CheckTransferAsync_WithoutACode_PostsOnlyTheName()
+    {
+        var body = "{\"result\":{\"domains\":{\"example.com\":{\"name\":\"example.com\",\"transferable\":true,"
+            + "\"reasons\":[]}}}}";
+        var rig = ClientRig.Answering(HttpStatusCode.OK, body);
+
+        var reply = await rig.Client.CheckTransferAsync(rig.Connection, rig.Domain, null, CancellationToken.None);
+
+        Assert.Equal("{\"domains\":[{\"domain_name\":\"example.com\"}]}", rig.OnlyRequest().Body);
+        Assert.True(reply.Value.IsTransferable);
     }
 }

@@ -211,4 +211,75 @@ public sealed class CloudflareApiClientChangeTests
         await Assert.ThrowsAsync<CloudflareUnavailableException>(
             () => rig.Client.AddRecordAsync(rig.Connection, Zone, record, CancellationToken.None));
     }
+
+    /// <summary>
+    /// The three calls that start a workflow ask Cloudflare to answer at once; the calls on records do not.
+    /// </summary>
+    [Fact]
+    public async Task WorkflowCalls_AskForAnAsynchronousAnswer_AndRecordCallsDoNot()
+    {
+        var register = ClientRig.Answering(HttpStatusCode.Accepted, RunningWorkflow);
+        var transfer = ClientRig.Answering(HttpStatusCode.Accepted, RunningWorkflow);
+        var renew = ClientRig.Answering(HttpStatusCode.Accepted, RunningWorkflow);
+        var record = ClientRig.Answering(HttpStatusCode.OK, RecordResult);
+
+        await register.Client.RegisterAsync(
+            register.Connection,
+            new CloudflareRegistration(register.Domain, 1, true, false, FakeContacts.Host()),
+            CancellationToken.None);
+        await transfer.Client.TransferInAsync(
+            transfer.Connection,
+            new CloudflareTransfer(transfer.Domain, "AUTH-CODE-1234", true, FakeContacts.Host()),
+            CancellationToken.None);
+        await renew.Client.SetAutoRenewAsync(renew.Connection, renew.Domain, true, CancellationToken.None);
+        await record.Client.AddRecordAsync(
+            record.Connection,
+            Zone,
+            new RegistrarDnsRecord(null, RegistrarDnsRecordType.A, "www", "192.0.2.1", 0, null),
+            CancellationToken.None);
+
+        Assert.Equal("respond-async", register.OnlyRequest().Prefer);
+        Assert.Equal("respond-async", transfer.OnlyRequest().Prefer);
+        Assert.Equal("respond-async", renew.OnlyRequest().Prefer);
+        Assert.Equal(string.Empty, record.OnlyRequest().Prefer);
+    }
+
+    /// <summary>A transfer of a name whose extension has no authorization code leaves the member out.</summary>
+    [Fact]
+    public async Task TransferInAsync_WithoutACode_LeavesTheCodeOut()
+    {
+        var rig = ClientRig.Answering(HttpStatusCode.Accepted, RunningWorkflow);
+        var transfer = new CloudflareTransfer(rig.Domain, null, true, FakeContacts.Host());
+
+        await rig.Client.TransferInAsync(rig.Connection, transfer, CancellationToken.None);
+
+        Assert.DoesNotContain("auth_code", rig.OnlyRequest().Body, StringComparison.Ordinal);
+    }
+
+    /// <summary>A removal counts only when the result carries the identifier of the record that was sent.</summary>
+    /// <param name="body">The body of the success.</param>
+    [Theory]
+    [InlineData("{\"success\":true,\"result\":{\"id\":\"rec0002\"}}")]
+    [InlineData("{\"success\":true,\"result\":{}}")]
+    [InlineData("{\"success\":true,\"result\":{\"id\":\"REC0001\"}}")]
+    public async Task DeleteRecordAsync_ResultOfAnotherRecord_IsNotTrusted(string body)
+    {
+        var rig = ClientRig.Answering(HttpStatusCode.OK, body);
+
+        var thrown = await Assert.ThrowsAsync<CloudflareUnavailableException>(
+            () => rig.Client.DeleteRecordAsync(rig.Connection, Zone, "rec0001", CancellationToken.None));
+
+        Assert.Equal(CloudflareFailureKind.Unexpected, thrown.Kind);
+    }
+
+    /// <summary>A change counts only when the record it returns is the record that was sent.</summary>
+    [Fact]
+    public async Task UpdateRecordAsync_ResultOfAnotherRecord_IsNotTrusted()
+    {
+        var rig = ClientRig.Answering(HttpStatusCode.OK, RecordResult);
+        var record = new RegistrarDnsRecord(null, RegistrarDnsRecordType.A, "www", "192.0.2.1", 0, null);
+
+        await Assert.ThrowsAsync<CloudflareUnavailableException>(
+            () => rig.Client.UpdateRecordAsync(rig.Connection, Zone, "rec0002", record, CancellationToken.None));
+    }
 }

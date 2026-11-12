@@ -1,5 +1,6 @@
 using System.Globalization;
 using Innovayse.Hostpanel.Plugins.CloudflareRegistrar.Domain;
+using Innovayse.Hostpanel.Plugins.CloudflareRegistrar.Domain.Enums;
 
 namespace Innovayse.Hostpanel.Plugins.CloudflareRegistrar.Infrastructure.Configuration;
 
@@ -25,6 +26,18 @@ internal static class CloudflarePaths
 
     /// <summary>The segment of the transfer in.</summary>
     private const string TransferIn = "transfer-in";
+
+    /// <summary>The segment of the status of a registration workflow.</summary>
+    private const string RegistrationStatus = "registration-status";
+
+    /// <summary>The segment of the status of a transfer workflow.</summary>
+    private const string TransferStatus = "transfer-in-status";
+
+    /// <summary>The segment of the status of an update workflow.</summary>
+    private const string UpdateStatus = "update-status";
+
+    /// <summary>The segment that holds the extensions Cloudflare Registrar sells.</summary>
+    private const string Extensions = "extensions";
 
     /// <summary>The path of the zones.</summary>
     private const string Zones = "zones";
@@ -56,6 +69,36 @@ internal static class CloudflarePaths
     public static string Transfer(CloudflareConnection connection, CloudflareDomainName domain)
     {
         return $"{Registration(connection, domain)}/{TransferIn}";
+    }
+
+    /// <summary>Gets the path of the status of a workflow of a domain.</summary>
+    /// <param name="connection">The checked account.</param>
+    /// <param name="domain">The checked domain name.</param>
+    /// <param name="kind">The kind of workflow.</param>
+    /// <returns>The path.</returns>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="kind"/> is not a defined value.</exception>
+    public static string WorkflowStatus(
+        CloudflareConnection connection,
+        CloudflareDomainName domain,
+        CloudflareWorkflowKind kind)
+    {
+        var segment = kind switch
+        {
+            CloudflareWorkflowKind.Registration => RegistrationStatus,
+            CloudflareWorkflowKind.Transfer => TransferStatus,
+            CloudflareWorkflowKind.Update => UpdateStatus,
+            _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "Not a kind of workflow."),
+        };
+        return $"{Registration(connection, domain)}/{segment}";
+    }
+
+    /// <summary>Gets the path of the description of the extension of a domain.</summary>
+    /// <param name="connection">The checked account.</param>
+    /// <param name="domain">The checked domain name, whose extension is asked about.</param>
+    /// <returns>The path.</returns>
+    public static string Extension(CloudflareConnection connection, CloudflareDomainName domain)
+    {
+        return $"{Product(connection)}/{Extensions}/{domain.Extension}";
     }
 
     /// <summary>Gets the path of the domain check.</summary>

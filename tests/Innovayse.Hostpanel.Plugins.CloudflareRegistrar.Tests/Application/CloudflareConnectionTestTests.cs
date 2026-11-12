@@ -80,7 +80,9 @@ public sealed class CloudflareConnectionTestTests
     public async Task TestConnectionAsync_Forbidden_IsAuthenticationFailed()
     {
         var harness = new CloudflareHarness();
-        harness.Server.Interceptor = _ => ScriptedHandler.Reply(HttpStatusCode.Forbidden, MessageMarker);
+        harness.Server.Interceptor = _ => ScriptedHandler.Reply(
+            HttpStatusCode.Forbidden,
+            "{\"success\":false,\"errors\":[{\"code\":10000,\"message\":\"" + MessageMarker + "\"}]}");
 
         var result = await harness.Plugin.TestConnectionAsync(Test(), CancellationToken.None);
 

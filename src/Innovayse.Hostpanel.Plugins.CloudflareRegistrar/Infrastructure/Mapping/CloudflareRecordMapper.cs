@@ -1,7 +1,6 @@
 using Hostpanel.Sdk.Plugins.Enums;
 using Hostpanel.Sdk.Plugins.Registrar;
 using Innovayse.Hostpanel.Plugins.CloudflareRegistrar.Domain;
-using Innovayse.Hostpanel.Plugins.CloudflareRegistrar.Domain.Enums;
 using Innovayse.Hostpanel.Plugins.CloudflareRegistrar.Infrastructure.Wire;
 
 namespace Innovayse.Hostpanel.Plugins.CloudflareRegistrar.Infrastructure.Mapping;
@@ -54,20 +53,26 @@ internal static class CloudflareRecordMapper
 
         if (wire.Id is not { } id || !CloudflareConnection.IsIdentifier(id))
         {
-            throw Unexpected(operation, "a record has no usable identifier");
+            throw CloudflareUnavailableException.Unexpected(operation, "a record has no usable identifier");
         }
 
         var host = wire.Name is null ? null : CloudflareHostName.Relative(wire.Name, zone.Name.Name);
         if (host is null || wire.Content is null || wire.Ttl is not { } ttl)
         {
-            throw Unexpected(operation, "a record lacks its name, its content or its time to live");
+            throw CloudflareUnavailableException.Unexpected(
+                operation,
+                "a record lacks its name, its content or its time to live");
         }
 
         var value = type == RegistrarDnsRecordType.Txt
-            ? CloudflareTxt.Unquoted(wire.Content) ?? throw Unexpected(operation, "a text record is not quoted")
+            ? CloudflareTxt.Unquoted(wire.Content) ?? throw CloudflareUnavailableException.Unexpected(
+                operation,
+                "a text record is not quoted")
             : wire.Content;
         var priority = type == RegistrarDnsRecordType.Mx
-            ? wire.Priority ?? throw Unexpected(operation, "a mail exchanger has no priority")
+            ? wire.Priority ?? throw CloudflareUnavailableException.Unexpected(
+                operation,
+                "a mail exchanger has no priority")
             : (int?)null;
         return new RegistrarDnsRecord(id, type, host, value, ttl == CloudflareLimits.AutomaticTtl ? 0 : ttl, priority);
     }
@@ -84,14 +89,5 @@ internal static class CloudflareRecordMapper
             record.Type == RegistrarDnsRecordType.Txt ? CloudflareTxt.Quoted(record.Value) : record.Value.Trim(),
             record.Ttl == 0 ? CloudflareLimits.AutomaticTtl : record.Ttl,
             record.Type == RegistrarDnsRecordType.Mx ? record.Priority : null);
-    }
-
-    /// <summary>Builds the exception for an answer that is not what the documentation describes.</summary>
-    /// <param name="operation">The name of the operation.</param>
-    /// <param name="detail">A fixed phrase that says what was wrong.</param>
-    /// <returns>The exception.</returns>
-    private static CloudflareUnavailableException Unexpected(string operation, string detail)
-    {
-        return new CloudflareUnavailableException(operation, CloudflareFailureKind.Unexpected, detail: detail);
     }
 }

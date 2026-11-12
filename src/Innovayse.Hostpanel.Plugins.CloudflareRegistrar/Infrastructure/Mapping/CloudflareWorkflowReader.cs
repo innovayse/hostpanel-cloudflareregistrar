@@ -23,25 +23,22 @@ internal static class CloudflareWorkflowReader
     public static CloudflareWorkflow Read(string operation, CloudflareWorkflowWire wire)
     {
         var state = CloudflareWords.StateOf(wire.State)
-            ?? throw Unexpected(operation, "the workflow has a state that is not documented");
+            ?? throw CloudflareUnavailableException.Unexpected(
+                operation,
+                "the workflow has a state that is not documented");
         var completed = wire.Completed
-            ?? throw Unexpected(operation, "the workflow does not say whether it is complete");
+            ?? throw CloudflareUnavailableException.Unexpected(
+                operation,
+                "the workflow does not say whether it is complete");
         var terminal = state is CloudflareWorkflowState.Succeeded or CloudflareWorkflowState.Failed;
         if (completed != terminal)
         {
-            throw Unexpected(operation, "the workflow state and its completed flag disagree");
+            throw CloudflareUnavailableException.Unexpected(
+                operation,
+                "the workflow state and its completed flag disagree");
         }
 
         var expiresAt = state == CloudflareWorkflowState.Succeeded ? wire.Context?.Registration?.ExpiresAt : null;
         return new CloudflareWorkflow(state, expiresAt);
-    }
-
-    /// <summary>Builds the exception for an answer that is not what the documentation describes.</summary>
-    /// <param name="operation">The name of the operation.</param>
-    /// <param name="detail">A fixed phrase that says what was wrong.</param>
-    /// <returns>The exception.</returns>
-    private static CloudflareUnavailableException Unexpected(string operation, string detail)
-    {
-        return new CloudflareUnavailableException(operation, CloudflareFailureKind.Unexpected, detail: detail);
     }
 }

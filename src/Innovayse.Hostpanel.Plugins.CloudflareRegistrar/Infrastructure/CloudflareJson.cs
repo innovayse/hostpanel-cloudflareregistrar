@@ -1,6 +1,5 @@
 using System.Text.Json;
 using Innovayse.Hostpanel.Plugins.CloudflareRegistrar.Domain;
-using Innovayse.Hostpanel.Plugins.CloudflareRegistrar.Domain.Enums;
 
 namespace Innovayse.Hostpanel.Plugins.CloudflareRegistrar.Infrastructure;
 
@@ -48,9 +47,8 @@ internal static class CloudflareJson
         where T : class
     {
         return TryRead<T>(body)
-            ?? throw new CloudflareUnavailableException(
+            ?? throw CloudflareUnavailableException.Unexpected(
                 operation,
-                CloudflareFailureKind.Unexpected,
-                detail: "the answer is not JSON of the documented shape");
+                "the answer is not JSON of the documented shape");
     }
 }

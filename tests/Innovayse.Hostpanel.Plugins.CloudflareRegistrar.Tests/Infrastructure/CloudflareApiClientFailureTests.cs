@@ -15,6 +15,16 @@ public sealed class CloudflareApiClientFailureTests
     /// <summary>A marker that stands for something that must never be repeated in a log line or an exception.</summary>
     private const string BodyMarker = "BODY-MARKER-4711";
 
+    /// <summary>Builds the body of a failed call in the envelope Cloudflare uses.</summary>
+    /// <param name="code">The numeric code of the one error.</param>
+    /// <param name="message">The message of the error.</param>
+    /// <returns>The body.</returns>
+    private static string Failure(int code, string message)
+    {
+        return "{\"success\":false,\"errors\":[{\"code\":" + code + ",\"message\":\"" + message
+            + "\"}],\"messages\":[],\"result\":null}";
+    }
+
     /// <summary>A rejected credential is a refusal, and the log line names the operation and the status only.</summary>
     /// <param name="status">The status.</param>
     [Theory]
@@ -22,7 +32,7 @@ public sealed class CloudflareApiClientFailureTests
     [InlineData(HttpStatusCode.Forbidden)]
     public async Task Call_RejectedCredential_IsAnAccessRefusalLoggedWithoutTheBody(HttpStatusCode status)
     {
-        var rig = ClientRig.Answering(status, "{\"errors\":[{\"code\":10000,\"message\":\"" + BodyMarker + "\"}]}");
+        var rig = ClientRig.Answering(status, Failure(10000, BodyMarker));
 
         var reply = await rig.Client.GetZoneAsync(rig.Connection, rig.Domain, CancellationToken.None);
 
@@ -48,7 +58,7 @@ public sealed class CloudflareApiClientFailureTests
     [InlineData(HttpStatusCode.Redirect)]
     public async Task Call_UndocumentedRefusal_ThrowsWithoutTheBody(HttpStatusCode status)
     {
-        var rig = ClientRig.Answering(status, "{\"errors\":[{\"code\":1,\"message\":\"" + BodyMarker + "\"}]}");
+        var rig = ClientRig.Answering(status, Failure(1, BodyMarker));
         var registration = new CloudflareRegistration(rig.Domain, 1, true, false, FakeContacts.Host());
 
         var thrown = await Assert.ThrowsAsync<CloudflareUnavailableException>(

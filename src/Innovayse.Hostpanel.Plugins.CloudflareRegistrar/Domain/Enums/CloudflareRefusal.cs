@@ -1,8 +1,8 @@
 namespace Innovayse.Hostpanel.Plugins.CloudflareRegistrar.Domain.Enums;
 
 /// <summary>
-/// Why a call was not carried out. A refusal Cloudflare gives is decided from the HTTP status alone: the Registrar API
-/// documents no error code for it, so no code and no message is read.
+/// Why a call was not carried out. A refusal Cloudflare gives is decided from the HTTP status and the numeric error
+/// code of the answer, looked up in a fixed table; the message of an error is never read.
 /// </summary>
 internal enum CloudflareRefusal
 {
@@ -14,4 +14,10 @@ internal enum CloudflareRefusal
 
     /// <summary>The Registrar sandbox has no such call, so nothing was sent.</summary>
     NoSandbox = 3,
+
+    /// <summary>
+    /// The domain check rejected the request: the list holds no valid name or no name of a supported extension
+    /// (codes 1006, 1007 and 1008).
+    /// </summary>
+    DomainRejected = 4,
 }

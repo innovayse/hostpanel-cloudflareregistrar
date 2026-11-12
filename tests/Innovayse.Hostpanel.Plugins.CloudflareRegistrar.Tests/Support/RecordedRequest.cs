@@ -7,6 +7,7 @@ namespace Innovayse.Hostpanel.Plugins.CloudflareRegistrar.Tests.Support;
 /// <param name="Port">The port the request was addressed to.</param>
 /// <param name="PathAndQuery">The escaped path and query, starting with a slash.</param>
 /// <param name="Authorization">The authorization header as sent, scheme and parameter, or an empty text.</param>
+/// <param name="Prefer">The preferences of the Prefer header as sent, joined with commas, or an empty text.</param>
 /// <param name="Body">The body as text, or an empty text when there was none.</param>
 internal sealed record RecordedRequest(
     HttpMethod Method,
@@ -15,6 +16,7 @@ internal sealed record RecordedRequest(
     int Port,
     string PathAndQuery,
     string Authorization,
+    string Prefer,
     string Body)
 {
     /// <summary>The path every call of the API starts with.</summary>
@@ -40,6 +42,9 @@ internal sealed record RecordedRequest(
         var authorization = request.Headers.Authorization is { } header
             ? header.Scheme + " " + header.Parameter
             : string.Empty;
+        var prefer = request.Headers.TryGetValues("Prefer", out var preferences)
+            ? string.Join(',', preferences)
+            : string.Empty;
         return new RecordedRequest(
             request.Method,
             uri.Scheme,
@@ -47,6 +52,7 @@ internal sealed record RecordedRequest(
             uri.Port,
             uri.PathAndQuery,
             authorization,
+            prefer,
             body);
     }
 }

@@ -40,7 +40,12 @@ public sealed class CloudflareSettingsTests
         Assert.Equal(PanelOperationOutcome.Succeeded, result.Outcome);
         Assert.True(registration.AutoRenew);
         Assert.Equal(
-            new[] { "GET " + RegistrationPath, "PATCH " + RegistrationPath },
+            new[]
+            {
+                "GET " + RegistrationPath,
+                "GET " + RegistrationPath + "/update-status",
+                "PATCH " + RegistrationPath,
+            },
             harness.Server.Requests.Select(request => request.Method + " " + request.RoutePath));
         Assert.Equal("{\"auto_renew\":true}", Assert.Single(harness.Server.Changes).Body);
     }
@@ -285,5 +290,57 @@ public sealed class CloudflareSettingsTests
 
         await Assert.ThrowsAsync<CloudflareUnavailableException>(
             () => harness.Plugin.CheckDomainActiveAsync(CloudflareHarness.ContextOf(Name), CancellationToken.None));
+    }
+
+    /// <summary>The patch asks Cloudflare to answer at once; the reads do not.</summary>
+    [Fact]
+    public async Task SetAutoRenewAsync_Change_AsksForAnAsynchronousAnswerOnThePatchOnly()
+    {
+        var harness = new CloudflareHarness();
+        harness.Hold(Name);
+
+        await harness.Plugin.SetAutoRenewAsync(Flag(true), CancellationToken.None);
+
+        Assert.Equal("respond-async", Assert.Single(harness.Server.Changes).Prefer);
+        Assert.Single(harness.Server.Requests, request => request.Prefer.Length > 0);
+    }
+
+    /// <summary>
+    /// An update whose answer was lost may still be running: the repeat finds its workflow, patches nothing and throws
+    /// so the host retries once it has finished.
+    /// </summary>
+    /// <param name="state">The state word of the earlier update.</param>
+    [Theory]
+    [InlineData("pending")]
+    [InlineData("in_progress")]
+    [InlineData("blocked")]
+    public async Task SetAutoRenewAsync_EarlierUpdateStillGoing_ThrowsAndPatchesNothing(string state)
+    {
+        var harness = new CloudflareHarness();
+        harness.Hold(Name);
+        harness.Server.StartWorkflow("update-status", Name, state);
+
+        var thrown = await Assert.ThrowsAsync<CloudflareUnavailableException>(
+            () => harness.Plugin.SetAutoRenewAsync(Flag(true), CancellationToken.None));
+
+        Assert.Equal(CloudflareFailureKind.Unexpected, thrown.Kind);
+        Assert.Empty(harness.Server.Changes);
+    }
+
+    /// <summary>An earlier update that is over does not stop a new one.</summary>
+    /// <param name="state">The state word of the earlier update.</param>
+    [Theory]
+    [InlineData("succeeded")]
+    [InlineData("failed")]
+    public async Task SetAutoRenewAsync_EarlierUpdateOver_PatchesAgain(string state)
+    {
+        var harness = new CloudflareHarness();
+        harness.Hold(Name);
+        harness.Server.StartWorkflow("update-status", Name, state);
+
+        var result = await harness.Plugin.SetAutoRenewAsync(Flag(true), CancellationToken.None);
+
+        Assert.Equal(PanelOperationOutcome.Succeeded, result.Outcome);
+        Assert.Single(harness.Server.Changes);
     }
 }

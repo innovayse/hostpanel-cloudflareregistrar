@@ -1,5 +1,6 @@
 using Hostpanel.Sdk.Plugins.Registrar;
 using Innovayse.Hostpanel.Plugins.CloudflareRegistrar.Domain;
+using Innovayse.Hostpanel.Plugins.CloudflareRegistrar.Domain.Enums;
 
 namespace Innovayse.Hostpanel.Plugins.CloudflareRegistrar.Application.Interfaces;
 
@@ -35,14 +36,43 @@ internal interface ICloudflareApi
     /// <summary>Asks whether a domain can be transferred in now. Read only; it spends nothing.</summary>
     /// <param name="connection">The checked account.</param>
     /// <param name="domain">The checked domain name.</param>
-    /// <param name="authCode">The authorization code of the losing registrar.</param>
+    /// <param name="authCode">
+    /// The authorization code of the losing registrar, or null for a name whose extension has none.
+    /// </param>
     /// <param name="ct">Cancellation token.</param>
     /// <returns>What the check says about the domain, or the refusal.</returns>
     /// <exception cref="CloudflareUnavailableException">Cloudflare did not give a usable answer.</exception>
     Task<CloudflareReply<CloudflareTransferCheck>> CheckTransferAsync(
         CloudflareConnection connection,
         CloudflareDomainName domain,
-        string authCode,
+        string? authCode,
+        CancellationToken ct);
+
+    /// <summary>Reads what the registration schema of the extension of a domain asks of the caller.</summary>
+    /// <param name="connection">The checked account.</param>
+    /// <param name="domain">The checked domain name, whose extension is asked about.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>What the schema asks for, or the refusal; not found for an extension Cloudflare does not know.</returns>
+    /// <exception cref="CloudflareUnavailableException">Cloudflare did not give a usable answer.</exception>
+    Task<CloudflareReply<CloudflareExtension>> GetExtensionAsync(
+        CloudflareConnection connection,
+        CloudflareDomainName domain,
+        CancellationToken ct);
+
+    /// <summary>
+    /// Reads where the workflow of a registration, a transfer or an update stands, so an order whose answer was lost
+    /// or timed out is found before it is placed again.
+    /// </summary>
+    /// <param name="connection">The checked account.</param>
+    /// <param name="domain">The checked domain name.</param>
+    /// <param name="kind">The kind of workflow.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>Where the latest workflow of that kind stands, or not found when the domain never had one.</returns>
+    /// <exception cref="CloudflareUnavailableException">Cloudflare did not give a usable answer.</exception>
+    Task<CloudflareReply<CloudflareWorkflow>> GetWorkflowAsync(
+        CloudflareConnection connection,
+        CloudflareDomainName domain,
+        CloudflareWorkflowKind kind,
         CancellationToken ct);
 
     /// <summary>Starts the registration of a domain.</summary>

@@ -111,4 +111,39 @@ public sealed class CloudflareAvailabilityTests
         await Assert.ThrowsAsync<CloudflareUnavailableException>(
             () => harness.Plugin.CheckAvailabilityAsync(Check(), CancellationToken.None));
     }
+
+    /// <summary>
+    /// A domain check that Cloudflare rejects with one of its documented codes is a refusal of the extension, not an
+    /// exception.
+    /// </summary>
+    /// <param name="code">The documented code of the rejection.</param>
+    [Theory]
+    [InlineData(1006)]
+    [InlineData(1007)]
+    [InlineData(1008)]
+    public async Task CheckAvailabilityAsync_CheckRejectedWithADocumentedCode_IsRefusedAsTldNotSupported(int code)
+    {
+        var harness = new CloudflareHarness();
+        harness.Server.Interceptor = _ => ScriptedHandler.Reply(
+            HttpStatusCode.BadRequest,
+            "{\"success\":false,\"errors\":[{\"code\":" + code + ",\"message\":\"rejected\"}],\"result\":null}");
+
+        var result = await harness.Plugin.CheckAvailabilityAsync(Check(), CancellationToken.None);
+
+        Assert.Equal(PanelOperationOutcome.Refused, result.Outcome);
+        Assert.Equal(RegistrarRefusalReason.TldNotSupported, result.Reason);
+    }
+
+    /// <summary>A rejection with a code the table does not hold is not a refusal: the plugin throws.</summary>
+    [Fact]
+    public async Task CheckAvailabilityAsync_CheckRejectedWithAnUnknownCode_Throws()
+    {
+        var harness = new CloudflareHarness();
+        harness.Server.Interceptor = _ => ScriptedHandler.Reply(
+            HttpStatusCode.BadRequest,
+            "{\"success\":false,\"errors\":[{\"code\":10000,\"message\":\"None of the provided domains\"}]}");
+
+        await Assert.ThrowsAsync<CloudflareUnavailableException>(
+            () => harness.Plugin.CheckAvailabilityAsync(Check(), CancellationToken.None));
+    }
 }

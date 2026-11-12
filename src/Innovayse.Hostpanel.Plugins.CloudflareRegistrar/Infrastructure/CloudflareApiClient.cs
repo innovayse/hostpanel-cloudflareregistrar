@@ -57,7 +57,7 @@ internal sealed class CloudflareApiClient : ICloudflareApi
             body => CloudflareDomainReader.Read(
                 call.Operation,
                 domain,
-                ResultOf<CloudflareRegistrationWire>(call.Operation, body)),
+                CloudflareEnvelopes.ResultOf<CloudflareRegistrationWire>(call.Operation, body)),
             ct);
     }
 
@@ -78,7 +78,7 @@ internal sealed class CloudflareApiClient : ICloudflareApi
             body => CloudflareAvailabilityReader.Read(
                 call.Operation,
                 domain,
-                ResultOf<CloudflareDomainCheckWire>(call.Operation, body)),
+                CloudflareEnvelopes.ResultOf<CloudflareDomainCheckWire>(call.Operation, body)),
             ct);
     }
 
@@ -86,7 +86,7 @@ internal sealed class CloudflareApiClient : ICloudflareApi
     public Task<CloudflareReply<CloudflareTransferCheck>> CheckTransferAsync(
         CloudflareConnection connection,
         CloudflareDomainName domain,
-        string authCode,
+        string? authCode,
         CancellationToken ct)
     {
         var request = new CloudflareTransferCheckRequestWire(
@@ -102,7 +102,48 @@ internal sealed class CloudflareApiClient : ICloudflareApi
             body => CloudflareTransferCheckReader.Read(
                 call.Operation,
                 domain,
-                ResultOf<CloudflareTransferCheckWire>(call.Operation, body)),
+                CloudflareEnvelopes.ResultOf<CloudflareTransferCheckWire>(call.Operation, body)),
+            ct);
+    }
+
+    /// <inheritdoc/>
+    public Task<CloudflareReply<CloudflareExtension>> GetExtensionAsync(
+        CloudflareConnection connection,
+        CloudflareDomainName domain,
+        CancellationToken ct)
+    {
+        var call = new CloudflareCall(
+            CloudflareOperations.GetExtension,
+            HttpMethod.Get,
+            CloudflarePaths.Extension(connection, domain),
+            NotFoundIsAbsence: true);
+        return QueryAsync(
+            connection,
+            call,
+            body => CloudflareExtensionReader.Read(
+                call.Operation,
+                CloudflareEnvelopes.ResultOf<CloudflareExtensionWire>(call.Operation, body)),
+            ct);
+    }
+
+    /// <inheritdoc/>
+    public Task<CloudflareReply<CloudflareWorkflow>> GetWorkflowAsync(
+        CloudflareConnection connection,
+        CloudflareDomainName domain,
+        CloudflareWorkflowKind kind,
+        CancellationToken ct)
+    {
+        var call = new CloudflareCall(
+            CloudflareOperations.StatusOf(kind),
+            HttpMethod.Get,
+            CloudflarePaths.WorkflowStatus(connection, domain, kind),
+            NotFoundIsAbsence: true);
+        return QueryAsync(
+            connection,
+            call,
+            body => CloudflareWorkflowReader.Read(
+                call.Operation,
+                CloudflareEnvelopes.ResultOf<CloudflareWorkflowWire>(call.Operation, body)),
             ct);
     }
 
@@ -116,7 +157,8 @@ internal sealed class CloudflareApiClient : ICloudflareApi
             CloudflareOperations.Register,
             HttpMethod.Post,
             CloudflarePaths.RegistrationList(connection),
-            CloudflareJson.Write(CloudflareBodyMapper.Registration(registration)));
+            CloudflareJson.Write(CloudflareBodyMapper.Registration(registration)),
+            RespondAsync: true);
         return WorkflowAsync(connection, call, [HttpStatusCode.Created, HttpStatusCode.Accepted], ct);
     }
 
@@ -130,7 +172,8 @@ internal sealed class CloudflareApiClient : ICloudflareApi
             CloudflareOperations.TransferIn,
             HttpMethod.Post,
             CloudflarePaths.Transfer(connection, transfer.Domain),
-            CloudflareJson.Write(CloudflareBodyMapper.Transfer(transfer)));
+            CloudflareJson.Write(CloudflareBodyMapper.Transfer(transfer)),
+            RespondAsync: true);
         return WorkflowAsync(connection, call, [HttpStatusCode.Accepted], ct);
     }
 
@@ -145,7 +188,8 @@ internal sealed class CloudflareApiClient : ICloudflareApi
             CloudflareOperations.SetAutoRenew,
             HttpMethod.Patch,
             CloudflarePaths.Registration(connection, domain),
-            CloudflareJson.Write(new CloudflareAutoRenewWire(enabled)));
+            CloudflareJson.Write(new CloudflareAutoRenewWire(enabled)),
+            RespondAsync: true);
         return WorkflowAsync(connection, call, [HttpStatusCode.OK, HttpStatusCode.Accepted], ct);
     }
 
@@ -163,7 +207,7 @@ internal sealed class CloudflareApiClient : ICloudflareApi
         }
 
         RequireDocumented(call, reply, OnlyOk);
-        CloudflareJson.Read<CloudflarePageWire<CloudflareRegistrationWire>>(call.Operation, reply.Body);
+        CloudflareEnvelopes.PageOf<CloudflareRegistrationWire>(call.Operation, reply.Body);
         return CloudflareReply.Accepted;
     }
 
@@ -202,10 +246,12 @@ internal sealed class CloudflareApiClient : ICloudflareApi
             }
 
             RequireDocumented(call, reply, OnlyOk);
-            var page = CloudflareJson.Read<CloudflarePageWire<CloudflareRecordWire>>(call.Operation, reply.Body);
+            var page = CloudflareEnvelopes.PageOf<CloudflareRecordWire>(call.Operation, reply.Body);
             records.AddRange(ReadRecords(call.Operation, zone, page));
             var total = page.ResultInfo?.TotalPages
-                ?? throw Unexpected(call.Operation, "the page does not say how many pages there are");
+                ?? throw CloudflareUnavailableException.Unexpected(
+                    call.Operation,
+                    "the page does not say how many pages there are");
             if (number >= total)
             {
                 return CloudflareReply<IReadOnlyList<RegistrarDnsRecord>>.Answered(records);
@@ -230,7 +276,7 @@ internal sealed class CloudflareApiClient : ICloudflareApi
             HttpMethod.Post,
             CloudflarePaths.Records(zone),
             CloudflareJson.Write(CloudflareRecordMapper.ToBody(zone, record)));
-        return RecordChangeAsync(connection, call, ct);
+        return RecordChangeAsync(connection, call, null, ct);
     }
 
     /// <inheritdoc/>
@@ -246,7 +292,7 @@ internal sealed class CloudflareApiClient : ICloudflareApi
             HttpMethod.Patch,
             CloudflarePaths.Record(zone, recordId),
             CloudflareJson.Write(CloudflareRecordMapper.ToBody(zone, record)));
-        return RecordChangeAsync(connection, call, ct);
+        return RecordChangeAsync(connection, call, recordId, ct);
     }
 
     /// <inheritdoc/>
@@ -260,7 +306,7 @@ internal sealed class CloudflareApiClient : ICloudflareApi
             CloudflareOperations.DeleteRecord,
             HttpMethod.Delete,
             CloudflarePaths.Record(zone, recordId));
-        return RecordChangeAsync(connection, call, ct);
+        return RecordChangeAsync(connection, call, recordId, ct);
     }
 
     /// <summary>Builds the query parameters of one page of the records of a zone.</summary>
@@ -295,9 +341,11 @@ internal sealed class CloudflareApiClient : ICloudflareApi
         CloudflareZone zone,
         CloudflarePageWire<CloudflareRecordWire> page)
     {
-        var elements = page.Result ?? throw Unexpected(operation, "the answer holds no result");
+        var elements = page.Result
+            ?? throw CloudflareUnavailableException.Unexpected(operation, "the answer holds no result");
         return elements
-            .Select(element => element ?? throw Unexpected(operation, "the answer has an empty element"))
+            .Select(element => element
+                ?? throw CloudflareUnavailableException.Unexpected(operation, "the answer has an empty element"))
             .Select(element => CloudflareRecordMapper.FromWire(operation, zone, element))
             .OfType<RegistrarDnsRecord>();
     }
@@ -310,30 +358,8 @@ internal sealed class CloudflareApiClient : ICloudflareApi
     /// <exception cref="CloudflareUnavailableException">The body is not what the documentation describes.</exception>
     private static CloudflareZone? ReadZone(string operation, CloudflareDomainName domain, string body)
     {
-        var page = CloudflareJson.Read<CloudflarePageWire<CloudflareZoneWire>>(operation, body);
+        var page = CloudflareEnvelopes.PageOf<CloudflareZoneWire>(operation, body);
         return CloudflareZoneReader.Read(operation, domain, page);
-    }
-
-    /// <summary>Reads the result of an answer.</summary>
-    /// <typeparam name="T">The wire type of the result.</typeparam>
-    /// <param name="operation">The name of the operation.</param>
-    /// <param name="body">The body of the answer.</param>
-    /// <returns>The result.</returns>
-    /// <exception cref="CloudflareUnavailableException">The body holds no result of that shape.</exception>
-    private static T ResultOf<T>(string operation, string body)
-        where T : class
-    {
-        return CloudflareJson.Read<CloudflareResultWire<T>>(operation, body).Result
-            ?? throw Unexpected(operation, "the answer holds no result");
-    }
-
-    /// <summary>Builds the exception for an answer that is not what the documentation describes.</summary>
-    /// <param name="operation">The name of the operation.</param>
-    /// <param name="detail">A fixed phrase that says what was wrong.</param>
-    /// <returns>The exception.</returns>
-    private static CloudflareUnavailableException Unexpected(string operation, string detail)
-    {
-        return new CloudflareUnavailableException(operation, CloudflareFailureKind.Unexpected, detail: detail);
     }
 
     /// <summary>Refuses a successful answer whose status the documentation does not give for the call.</summary>
@@ -348,11 +374,10 @@ internal sealed class CloudflareApiClient : ICloudflareApi
     {
         if (!documented.Contains(reply.Status))
         {
-            throw new CloudflareUnavailableException(
+            throw CloudflareUnavailableException.Unexpected(
                 call.Operation,
-                CloudflareFailureKind.Unexpected,
-                (int)reply.Status,
-                "the status is not one the API documents for the call");
+                "the status is not one the API documents for the call",
+                (int)reply.Status);
         }
     }
 
@@ -413,22 +438,30 @@ internal sealed class CloudflareApiClient : ICloudflareApi
         RequireDocumented(call, reply, documented);
         var workflow = CloudflareWorkflowReader.Read(
             call.Operation,
-            ResultOf<CloudflareWorkflowWire>(call.Operation, reply.Body));
+            CloudflareEnvelopes.ResultOf<CloudflareWorkflowWire>(call.Operation, reply.Body));
         return CloudflareReply<CloudflareWorkflow>.Answered(workflow);
     }
 
-    /// <summary>Runs a call that changes a record; it counts only when Cloudflare answers with the record.</summary>
+    /// <summary>
+    /// Runs a call that changes a record. It counts only when Cloudflare answers with a result that carries an
+    /// identifier: the record itself for an add and a change, and for a removal the identifier of the record removed.
+    /// </summary>
     /// <param name="connection">The account.</param>
     /// <param name="call">The call.</param>
+    /// <param name="recordId">
+    /// The identifier of the record the call is about, which the result must carry, or null for an add, whose record
+    /// has no identifier yet.
+    /// </param>
     /// <param name="ct">Cancellation token.</param>
     /// <returns>Accepted, or the refusal.</returns>
     /// <exception cref="CloudflareUnavailableException">
-    /// Cloudflare did not give a usable answer, the success holds no record, or the refusal is not one the plugin can
-    /// act on.
+    /// Cloudflare did not give a usable answer, the success holds no result or one about another record, or the refusal
+    /// is not one the plugin can act on.
     /// </exception>
     private async Task<CloudflareReply> RecordChangeAsync(
         CloudflareConnection connection,
         CloudflareCall call,
+        string? recordId,
         CancellationToken ct)
     {
         var reply = await _http.SendAsync(connection, call, ct);
@@ -438,7 +471,12 @@ internal sealed class CloudflareApiClient : ICloudflareApi
         }
 
         RequireDocumented(call, reply, OnlyOk);
-        ResultOf<CloudflareRecordWire>(call.Operation, reply.Body);
+        var changed = CloudflareEnvelopes.ResultOf<CloudflareRecordWire>(call.Operation, reply.Body);
+        if (recordId is not null && !string.Equals(changed.Id, recordId, StringComparison.Ordinal))
+        {
+            throw CloudflareUnavailableException.Unexpected(call.Operation, "the answer is about another record");
+        }
+
         return CloudflareReply.Accepted;
     }
 
@@ -449,12 +487,12 @@ internal sealed class CloudflareApiClient : ICloudflareApi
     /// <exception cref="CloudflareUnavailableException">The refusal is not one the plugin can act on.</exception>
     private CloudflareRefusal RefusalOf(CloudflareCall call, CloudflareHttpReply reply)
     {
-        var refusal = CloudflareFailures.Classify(reply.Status, call.NotFoundIsAbsence)
-            ?? throw new CloudflareUnavailableException(
+        var envelope = CloudflareJson.TryRead<CloudflareEnvelopeWire>(reply.Body);
+        var refusal = CloudflareFailures.Classify(reply.Status, envelope, call.NotFoundIsAbsence)
+            ?? throw CloudflareUnavailableException.Unexpected(
                 call.Operation,
-                CloudflareFailureKind.Unexpected,
-                (int)reply.Status,
-                "the refusal is not one the plugin can act on");
+                "the refusal is not one the plugin can act on",
+                (int)reply.Status);
         if (refusal != CloudflareRefusal.NotFound)
         {
             _logger.LogWarning(

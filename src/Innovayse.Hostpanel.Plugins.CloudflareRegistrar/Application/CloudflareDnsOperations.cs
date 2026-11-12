@@ -3,7 +3,6 @@ using Hostpanel.Sdk.Plugins.Registrar;
 using Hostpanel.Sdk.Plugins.Results;
 using Innovayse.Hostpanel.Plugins.CloudflareRegistrar.Application.Interfaces;
 using Innovayse.Hostpanel.Plugins.CloudflareRegistrar.Domain;
-using Innovayse.Hostpanel.Plugins.CloudflareRegistrar.Domain.Enums;
 
 namespace Innovayse.Hostpanel.Plugins.CloudflareRegistrar.Application;
 
@@ -206,10 +205,9 @@ internal sealed class CloudflareDnsOperations
     private static string IdOf(RegistrarDnsRecord record)
     {
         return record.Id
-            ?? throw new CloudflareUnavailableException(
+            ?? throw CloudflareUnavailableException.Unexpected(
                 CloudflareOperations.GetRecords,
-                CloudflareFailureKind.Unexpected,
-                detail: "a record has no identifier");
+                "a record has no identifier");
     }
 
     /// <summary>Answers a change from the reply of Cloudflare.</summary>

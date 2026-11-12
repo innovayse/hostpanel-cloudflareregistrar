@@ -27,6 +27,9 @@ internal sealed class FakeCloudflareServer : HttpMessageHandler
     /// <summary>The identifiers of the zones, by domain name.</summary>
     private readonly Dictionary<string, string> _zoneIds = new(StringComparer.Ordinal);
 
+    /// <summary>The state words of the workflows, by the status address and the domain name.</summary>
+    private readonly Dictionary<string, string> _workflows = new(StringComparer.Ordinal);
+
     /// <summary>The number the next record gets.</summary>
     private int _nextRecord = 1;
 
@@ -59,6 +62,12 @@ internal sealed class FakeCloudflareServer : HttpMessageHandler
 
     /// <summary>Gets or sets the state word an update workflow ends in.</summary>
     public string UpdateState { get; set; } = "succeeded";
+
+    /// <summary>
+    /// Gets the members the registration schema of an extension defines, by extension; an extension not listed
+    /// defines none.
+    /// </summary>
+    public Dictionary<string, string[]> ExtensionMembers { get; } = new(StringComparer.Ordinal);
 
     /// <summary>
     /// Gets or sets a function that may answer a request itself; it returns null to let the fake answer.
@@ -103,6 +112,15 @@ internal sealed class FakeCloudflareServer : HttpMessageHandler
     public bool Holds(string name)
     {
         return _registrations.ContainsKey(name);
+    }
+
+    /// <summary>Puts a workflow in the account, as an earlier attempt would have left it.</summary>
+    /// <param name="status">The last segment of the status address, such as <c>registration-status</c>.</param>
+    /// <param name="name">The domain name.</param>
+    /// <param name="state">The state word.</param>
+    public void StartWorkflow(string status, string name, string state)
+    {
+        _workflows[status + "/" + name] = state;
     }
 
     /// <summary>Puts an empty zone for a domain in the account.</summary>
@@ -193,6 +211,16 @@ internal sealed class FakeCloudflareServer : HttpMessageHandler
             ["result"] = null,
         };
         return Raw(status, body);
+    }
+
+    /// <summary>Builds the answer of an address the API lacks: a 404 that is not the envelope of Cloudflare.</summary>
+    /// <returns>The response.</returns>
+    private static HttpResponseMessage NoRoute()
+    {
+        return new HttpResponseMessage(HttpStatusCode.NotFound)
+        {
+            Content = new StringContent("404 page not found", Encoding.UTF8, "text/plain"),
+        };
     }
 
     /// <summary>Builds a JSON response.</summary>
@@ -349,7 +377,7 @@ internal sealed class FakeCloudflareServer : HttpMessageHandler
         {
             "accounts" => RouteAccount(request, segments),
             "zones" => RouteZones(request, segments),
-            _ => Failure(HttpStatusCode.NotFound),
+            _ => NoRoute(),
         };
     }
 
@@ -373,7 +401,7 @@ internal sealed class FakeCloudflareServer : HttpMessageHandler
 
         if (rest is ["domain-transfer-check"])
         {
-            return isSandbox ? Failure(HttpStatusCode.NotFound) : CheckTransfer(request);
+            return isSandbox ? NoRoute() : CheckTransfer(request);
         }
 
         return rest switch
@@ -382,10 +410,11 @@ internal sealed class FakeCloudflareServer : HttpMessageHandler
             ["registrations", var name] => request.Method == HttpMethod.Get
                 ? ReadRegistration(name)
                 : UpdateRegistration(request, name),
-            ["registrations", var name, "transfer-in"] => isSandbox
-                ? Failure(HttpStatusCode.NotFound)
-                : TransferIn(name),
-            _ => Failure(HttpStatusCode.NotFound),
+            ["registrations", var name, "transfer-in"] => isSandbox ? NoRoute() : TransferIn(name),
+            ["registrations", var name, "transfer-in-status"] => isSandbox ? NoRoute() : Status(segments[^1], name),
+            ["registrations", var name, "registration-status" or "update-status"] => Status(segments[^1], name),
+            ["extensions", var extension] => ReadExtension(extension),
+            _ => NoRoute(),
         };
     }
 
@@ -411,6 +440,37 @@ internal sealed class FakeCloudflareServer : HttpMessageHandler
         return _registrations.TryGetValue(name, out var registration)
             ? Envelope(HttpStatusCode.OK, RegistrationJson(name, registration))
             : Failure(HttpStatusCode.NotFound);
+    }
+
+    /// <summary>Answers the status of the latest workflow of a kind.</summary>
+    /// <param name="status">The last segment of the status address.</param>
+    /// <param name="name">The domain name.</param>
+    /// <returns>The response; a not found envelope when the domain never had such a workflow.</returns>
+    private HttpResponseMessage Status(string status, string name)
+    {
+        return _workflows.TryGetValue(status + "/" + name, out var state)
+            ? Envelope(HttpStatusCode.OK, WorkflowJson(name, state, null))
+            : Failure(HttpStatusCode.NotFound);
+    }
+
+    /// <summary>Answers the description of an extension.</summary>
+    /// <param name="extension">The extension, such as <c>com</c> or <c>co.uk</c>.</param>
+    /// <returns>The response, whose registration schema defines the members a test listed for the extension.</returns>
+    private HttpResponseMessage ReadExtension(string extension)
+    {
+        var properties = new JsonObject();
+        foreach (var member in ExtensionMembers.GetValueOrDefault(extension, []))
+        {
+            properties[member] = new JsonObject { ["type"] = "object" };
+        }
+
+        var result = new JsonObject
+        {
+            ["metadata"] = new JsonObject { ["name"] = extension, ["tld"] = extension.Split('.')[^1] },
+            ["registration_schema"] = new JsonObject { ["type"] = "object", ["properties"] = properties },
+            ["transfer_schema"] = new JsonObject { ["type"] = "object" },
+        };
+        return Envelope(HttpStatusCode.OK, result);
     }
 
     /// <summary>Answers a domain check.</summary>
@@ -504,6 +564,7 @@ internal sealed class FakeCloudflareServer : HttpMessageHandler
             _registrations[name] = registration;
         }
 
+        _workflows["registration-status/" + name] = RegistrationState;
         var workflow = WorkflowJson(name, RegistrationState, done ? RegistrationJson(name, registration) : null);
         var completed = done || RegistrationState == "failed";
         return Envelope(completed ? HttpStatusCode.Created : HttpStatusCode.Accepted, workflow);
@@ -519,6 +580,7 @@ internal sealed class FakeCloudflareServer : HttpMessageHandler
             _registrations[name] = new FakeRegistration { Status = "transfer_pending", ExpiresAt = null };
         }
 
+        _workflows["transfer-in-status/" + name] = TransferState;
         return Envelope(HttpStatusCode.Accepted, WorkflowJson(name, TransferState, null));
     }
 
@@ -539,6 +601,7 @@ internal sealed class FakeCloudflareServer : HttpMessageHandler
             registration.AutoRenew = BodyOf(request)["auto_renew"]?.GetValue<bool>() ?? registration.AutoRenew;
         }
 
+        _workflows["update-status/" + name] = UpdateState;
         var completed = done || UpdateState == "failed";
         var workflow = WorkflowJson(name, UpdateState, null);
         return Envelope(completed ? HttpStatusCode.OK : HttpStatusCode.Accepted, workflow);
@@ -559,7 +622,7 @@ internal sealed class FakeCloudflareServer : HttpMessageHandler
             ["zones", var zone, "dns_records", var id] => request.Method == HttpMethod.Delete
                 ? DeleteRecord(zone, id)
                 : UpdateRecord(request, zone, id),
-            _ => Failure(HttpStatusCode.NotFound),
+            _ => NoRoute(),
         };
     }
 

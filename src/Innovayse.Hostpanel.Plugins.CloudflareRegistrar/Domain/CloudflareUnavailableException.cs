@@ -29,6 +29,16 @@ internal sealed class CloudflareUnavailableException : Exception
     /// <summary>Gets why no usable answer came.</summary>
     public CloudflareFailureKind Kind { get; }
 
+    /// <summary>Builds the exception for an answer that is not what the documentation describes.</summary>
+    /// <param name="operation">The name of the operation, one of the documented operation constants.</param>
+    /// <param name="detail">A fixed phrase of the plugin that says what was wrong. Never a part of the answer.</param>
+    /// <param name="status">The HTTP status of the answer, or null when the status is not the point.</param>
+    /// <returns>The exception, of the kind <see cref="CloudflareFailureKind.Unexpected"/>.</returns>
+    public static CloudflareUnavailableException Unexpected(string operation, string detail, int? status = null)
+    {
+        return new CloudflareUnavailableException(operation, CloudflareFailureKind.Unexpected, status, detail);
+    }
+
     /// <summary>Writes the message.</summary>
     /// <param name="operation">The operation.</param>
     /// <param name="kind">The kind.</param>

@@ -149,4 +149,16 @@ public sealed class CloudflareBodyMapperTests
 
         Assert.Contains("US", registrant.PostalInfo.Address.ToString(), StringComparison.Ordinal);
     }
+
+    /// <summary>A transfer without a code leaves the member out; the other members stay.</summary>
+    [Fact]
+    public void Transfer_WithoutACode_LeavesTheCodeOut()
+    {
+        var transfer = new CloudflareTransfer(Domain, null, true, FakeContacts.Host());
+
+        var tree = Tree(CloudflareBodyMapper.Transfer(transfer));
+
+        Assert.Equal(new[] { "privacy_mode", "contacts" }, tree.Select(pair => pair.Key));
+        Assert.Null(CloudflareBodyMapper.EncodedCode(null));
+    }
 }
