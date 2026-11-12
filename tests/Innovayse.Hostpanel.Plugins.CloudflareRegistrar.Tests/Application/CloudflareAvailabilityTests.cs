@@ -106,7 +106,8 @@ public sealed class CloudflareAvailabilityTests
     public async Task CheckAvailabilityAsync_AnswerWithoutTheName_Throws()
     {
         var harness = new CloudflareHarness();
-        harness.Server.Interceptor = _ => ScriptedHandler.Reply(HttpStatusCode.OK, "{\"result\":{\"domains\":[]}}");
+        harness.Server.Interceptor = _ => ScriptedHandler.Reply(
+            HttpStatusCode.OK, "{\"success\":true,\"result\":{\"domains\":[]}}");
 
         await Assert.ThrowsAsync<CloudflareUnavailableException>(
             () => harness.Plugin.CheckAvailabilityAsync(Check(), CancellationToken.None));

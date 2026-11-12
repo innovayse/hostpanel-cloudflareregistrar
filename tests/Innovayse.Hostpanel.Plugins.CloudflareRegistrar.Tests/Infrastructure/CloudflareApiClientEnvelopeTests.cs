@@ -93,6 +93,38 @@ public sealed class CloudflareApiClientEnvelopeTests
             () => delete.Client.DeleteRecordAsync(delete.Connection, zone, "rec0001", CancellationToken.None));
     }
 
+    /// <summary>
+    /// A success status whose envelope has no <c>success</c> member is not trusted, on every kind of read, because
+    /// Cloudflare always sends it.
+    /// </summary>
+    [Fact]
+    public async Task Call_SuccessStatusWithoutSuccessMember_Throws()
+    {
+        const string registration = "{\"errors\":[],\"result\":{\"domain_name\":\"example.com\","
+            + "\"status\":\"active\",\"expires_at\":\"2027-01-01T00:00:00Z\",\"auto_renew\":true,"
+            + "\"privacy_mode\":\"off\",\"locked\":true}}";
+        const string page = "{\"result\":[],\"result_info\":{\"total_pages\":0}}";
+        const string record = "{\"result\":{\"id\":\"rec0001\"}}";
+        var zone = new CloudflareZone("zone0001", new CloudflareDomainName("example.com"));
+
+        var get = ClientRig.Answering(HttpStatusCode.OK, registration);
+        var list = ClientRig.Answering(HttpStatusCode.OK, page);
+        var zones = ClientRig.Answering(HttpStatusCode.OK, page);
+        var records = ClientRig.Answering(HttpStatusCode.OK, page);
+        var delete = ClientRig.Answering(HttpStatusCode.OK, record);
+
+        await Assert.ThrowsAsync<CloudflareUnavailableException>(
+            () => get.Client.GetRegistrationAsync(get.Connection, get.Domain, CancellationToken.None));
+        await Assert.ThrowsAsync<CloudflareUnavailableException>(
+            () => list.Client.ListRegistrationsAsync(list.Connection, CancellationToken.None));
+        await Assert.ThrowsAsync<CloudflareUnavailableException>(
+            () => zones.Client.GetZoneAsync(zones.Connection, zones.Domain, CancellationToken.None));
+        await Assert.ThrowsAsync<CloudflareUnavailableException>(
+            () => records.Client.GetRecordsAsync(records.Connection, zone, null, CancellationToken.None));
+        await Assert.ThrowsAsync<CloudflareUnavailableException>(
+            () => delete.Client.DeleteRecordAsync(delete.Connection, zone, "rec0001", CancellationToken.None));
+    }
+
     /// <summary>The documented codes of the domain check are a refusal of the name, logged by status only.</summary>
     /// <param name="code">The code.</param>
     [Theory]
