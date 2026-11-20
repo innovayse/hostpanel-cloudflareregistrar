@@ -24,7 +24,8 @@
 - The plugin id in `plugin.json` is lower case letters, digits and single hyphens, and never
   changes once released: operators' stored settings are keyed by it.
 - Setting keys in `plugin.json` are never renamed in a release. The host maps them to the
-  `RegistrarConnection` it hands over, so the plugin reads no setting itself.
+  `RegistrarConnection` it hands over, so the plugin reads no setting itself, except for its status, which carries no
+  connection (`CloudflareSettings`).
 
 ## JSON
 

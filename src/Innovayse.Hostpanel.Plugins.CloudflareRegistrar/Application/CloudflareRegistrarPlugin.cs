@@ -1,5 +1,6 @@
 using Hostpanel.Sdk.Base;
 using Hostpanel.Sdk.Plugins.Enums;
+using Hostpanel.Sdk.Plugins.Lifecycle;
 using Hostpanel.Sdk.Plugins.Provisioning;
 using Hostpanel.Sdk.Plugins.Registrar;
 using Hostpanel.Sdk.Plugins.Results;
@@ -12,9 +13,9 @@ namespace Innovayse.Hostpanel.Plugins.CloudflareRegistrar.Application;
 
 /// <summary>
 /// The Cloudflare Registrar plugin: the entry point named in <c>plugin.json</c>. It implements the domain operations of
-/// <see cref="IRegistrarOperationsPlugin"/> and hands each one to the class that owns it. It is the one place that
-/// composes the Infrastructure client, since the host builds the plugin from its configuration and the transport it
-/// passes in.
+/// <see cref="IRegistrarOperationsPlugin"/> and, for the Integrations page, <see cref="IPluginStatus"/>, and hands each
+/// one to the class that owns it. It is the one place that composes the Infrastructure client, since the host builds
+/// the plugin from its configuration and the transport it passes in.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -31,7 +32,7 @@ namespace Innovayse.Hostpanel.Plugins.CloudflareRegistrar.Application;
 /// manifest does not declare their capabilities.
 /// </para>
 /// </remarks>
-public sealed class CloudflareRegistrarPlugin : RegistrarProviderBase, IRegistrarOperationsPlugin
+public sealed class CloudflareRegistrarPlugin : RegistrarProviderBase, IRegistrarOperationsPlugin, IPluginStatus
 {
     /// <summary>The plugin id as declared in plugin.json.</summary>
     public const string PluginId = "cloudflareregistrar";
@@ -282,5 +283,15 @@ public sealed class CloudflareRegistrarPlugin : RegistrarProviderBase, IRegistra
         CancellationToken ct)
     {
         return _account.TestConnectionAsync(context, ct);
+    }
+
+    /// <inheritdoc/>
+    /// <remarks>
+    /// The status carries no connection, so it is built from the saved settings, and it is the connection test read as
+    /// a health: healthy when Cloudflare accepts the token, unavailable otherwise.
+    /// </remarks>
+    public Task<PluginStatusReport> GetStatusAsync(CancellationToken ct)
+    {
+        return _account.GetStatusAsync(CloudflareSettings.ToConnection(GetConfig), ct);
     }
 }

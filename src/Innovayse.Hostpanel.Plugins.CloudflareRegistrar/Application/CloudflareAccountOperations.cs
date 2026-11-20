@@ -1,4 +1,5 @@
 using Hostpanel.Sdk.Plugins.Enums;
+using Hostpanel.Sdk.Plugins.Lifecycle;
 using Hostpanel.Sdk.Plugins.Provisioning;
 using Hostpanel.Sdk.Plugins.Registrar;
 using Innovayse.Hostpanel.Plugins.CloudflareRegistrar.Application.Interfaces;
@@ -8,9 +9,21 @@ using Microsoft.Extensions.Logging;
 
 namespace Innovayse.Hostpanel.Plugins.CloudflareRegistrar.Application;
 
-/// <summary>The operation about the account: whether the host can reach Cloudflare with the saved token.</summary>
+/// <summary>
+/// The operations about the account: whether the host can reach Cloudflare with the saved token, and the status the
+/// Integrations page shows for it.
+/// </summary>
 internal sealed class CloudflareAccountOperations
 {
+    /// <summary>The detail of a status whose account identifier or token is missing or not usable.</summary>
+    private const string NotConfiguredDetail = "The account identifier or the API token is missing or not usable.";
+
+    /// <summary>The detail of a status whose token Cloudflare refused.</summary>
+    private const string AuthenticationFailedDetail = "Cloudflare refused the API token.";
+
+    /// <summary>The detail of a status for a Cloudflare that did not give a usable answer.</summary>
+    private const string UnreachableDetail = "Cloudflare could not be reached.";
+
     /// <summary>The calls to Cloudflare.</summary>
     private readonly ICloudflareApi _api;
 
@@ -65,5 +78,32 @@ internal sealed class CloudflareAccountOperations
             _logger.LogWarning("The Cloudflare connection test failed: {Kind}.", exception.Kind);
             return PanelConnectionTestResult.Failed(PanelConnectionOutcome.Unreachable);
         }
+    }
+
+    /// <summary>
+    /// Reports how well the plugin works for the saved account: the connection test, read as a health. The detail
+    /// names the outcome and nothing else, so no token and no answer of Cloudflare reaches the Integrations page.
+    /// </summary>
+    /// <param name="connection">The account as the saved settings describe it.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>Healthy when Cloudflare accepts the token, otherwise unavailable with the reason.</returns>
+    /// <exception cref="ArgumentOutOfRangeException">
+    /// The connection test answered an outcome this code does not know.
+    /// </exception>
+    public async Task<PluginStatusReport> GetStatusAsync(RegistrarConnection connection, CancellationToken ct)
+    {
+        var test = await TestConnectionAsync(new RegistrarTestConnectionContext(connection), ct);
+        return test.Outcome switch
+        {
+            PanelConnectionOutcome.Connected => new PluginStatusReport(PluginHealth.Healthy),
+            PanelConnectionOutcome.NotConfigured => new PluginStatusReport(
+                PluginHealth.Unavailable,
+                NotConfiguredDetail),
+            PanelConnectionOutcome.AuthenticationFailed => new PluginStatusReport(
+                PluginHealth.Unavailable,
+                AuthenticationFailedDetail),
+            PanelConnectionOutcome.Unreachable => new PluginStatusReport(PluginHealth.Unavailable, UnreachableDetail),
+            _ => throw new ArgumentOutOfRangeException(nameof(connection), test.Outcome, "Not a known outcome."),
+        };
     }
 }

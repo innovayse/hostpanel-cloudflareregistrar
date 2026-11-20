@@ -173,7 +173,7 @@ public sealed class PluginManifestTests
         var packages = RepositoryFiles.ReadText("Directory.Packages.props");
 
         Assert.Equal(3, reference.Version?.Major);
-        var pin = "<PackageVersion Include=\"Hostpanel.Sdk\" Version=\"[3.7.0]\" />";
+        var pin = "<PackageVersion Include=\"Hostpanel.Sdk\" Version=\"[3.10.0]\" />";
         Assert.Contains(pin, packages, StringComparison.Ordinal);
     }
 }
