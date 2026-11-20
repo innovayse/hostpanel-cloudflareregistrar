@@ -9,7 +9,9 @@ external plugin: a separate .NET class library that references only the publishe
 implements `IRegistrarOperationsPlugin`.
 
 - Plugin id: `cloudflareregistrar`, type `Registrar`, capability `registrarOperations`, manifest version 2.
-- SDK: `Hostpanel.Sdk` **3.7.0** from nuget.org, pinned in `Directory.Packages.props`.
+- SDK: `Hostpanel.Sdk` **3.10.0** from nuget.org, pinned in `Directory.Packages.props`. The manifest declares
+  `"sdkVersion": "1.0"`, the plugin contract level the host accepts (exactly that value), which is not the package
+  version.
 - Target: `net8.0`.
 - License: proprietary, all rights reserved by Innovayse (see `LICENSE`).
 
@@ -31,6 +33,7 @@ first call and on every repeat. The calls are the ones of the
 | Registrar lock, WHOIS privacy, prepare an outgoing transfer | Read only: a registration already in the wanted state is `AlreadyApplied`, anything else is `NotSupported` (see below). |
 | DNS records | The zone is found with `GET /zones?name=&account.id=`, then `GET`, `POST`, `PATCH` and `DELETE` on `/zones/{zone_id}/dns_records`. See below. |
 | Test the connection | `GET .../registrations?per_page=1`. Connected, authentication failed (401 or 403), not configured (no account identifier or token saved) or unreachable. It makes up no version and no count. |
+| Status on the Integrations page | `IPluginStatus`: the same read as the connection test, over the saved settings, shown as healthy or unavailable with a fixed sentence (not configured, token refused, unreachable). The detail never holds the token or a word of Cloudflare. |
 
 All calls go through the host's `IPanelTransport`; the plugin never creates its own `HttpClient`.
 
@@ -75,7 +78,8 @@ answer:
   the privacy is chosen with the registration or the transfer (`privacy_mode`).
 - **Cancel a transfer in.** No call cancels one.
 - **The price list of the extensions.** The API gives the price of one name at a time, in a domain check; it has no list
-  of the extensions with prices.
+  of the extensions with prices, and the documentation publishes no list of the extensions the API sells, so a list
+  could only be probed from a list written by hand. The plugin keeps none.
 - **Transfers in and DNS in test mode.** The sandbox paths of the schema have no transfer and the zone API has no
   sandbox, so both answer `NotSupported` in test mode and send nothing.
 - The optional interfaces for e-mail forwarding, the DNS management switch and the WHOIS lookup are not implemented and
@@ -198,6 +202,9 @@ has the call, before the first release:
   reference.
 - The permission the Registrar calls need is named "Registrar write" in the guide; the page of the token permissions
   does not list it, so the exact name in the token form is unverified.
+- The host reads the status of the plugin with `IPluginStatus.GetStatusAsync`, which carries no connection. The saved
+  settings are in the plugin configuration under `integration:cloudflareregistrar:{key}`, and the plugin builds the
+  connection from them as the host does for a call.
 - The host maps `api_username` to the connection's account name, `api_key` to its API key and `test_mode` to its test
   mode, and passes no address.
 - `GET .../registrations/{domain}` answers a domain the account does not hold with a 404 and the envelope of a failed

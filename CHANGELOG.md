@@ -6,6 +6,24 @@ All notable changes to this plugin are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-11-20
+
+### Added
+
+- The plugin reports its status to the Integrations page through the SDK's `IPluginStatus`. The status is the existing
+  connection test over the saved settings: healthy when Cloudflare accepts the token, unavailable with a fixed sentence
+  when nothing usable is saved, when the token is refused or when Cloudflare cannot be reached. The sentence never
+  holds the token or a word of Cloudflare. The settings are read in one place, `CloudflareSettings`.
+
+### Changed
+
+- The plugin is built on `Hostpanel.Sdk` 3.10.0, pinned to exactly that version, which moves the pin from 3.7.0. The
+  releases in between add optional members and types only, so no code of the plugin changed because of it.
+- The README says that `"sdkVersion": "1.0"` in `plugin.json` is the plugin contract level, the one value the host
+  accepts, and not the package version.
+- The README says why there is no price list: the documentation publishes no list of the extensions the API sells, so
+  the prices of a domain check could only be probed from a list written by hand.
+
 ## [1.0.1] - 2026-11-12
 
 ### Changed

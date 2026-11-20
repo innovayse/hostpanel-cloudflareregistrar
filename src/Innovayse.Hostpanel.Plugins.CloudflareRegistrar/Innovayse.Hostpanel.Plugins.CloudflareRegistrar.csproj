@@ -2,7 +2,7 @@
   <PropertyGroup>
     <AssemblyName>Innovayse.Hostpanel.Plugins.CloudflareRegistrar</AssemblyName>
     <RootNamespace>Innovayse.Hostpanel.Plugins.CloudflareRegistrar</RootNamespace>
-    <Version>1.0.1</Version>
+    <Version>1.1.0</Version>
     <Description>Cloudflare Registrar plugin for Hostpanel: availability, registration, transfer in, auto renewal and DNS records.</Description>
   </PropertyGroup>
 
