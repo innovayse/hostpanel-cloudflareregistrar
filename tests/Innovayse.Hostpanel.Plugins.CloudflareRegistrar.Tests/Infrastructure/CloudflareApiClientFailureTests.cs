@@ -96,7 +96,7 @@ public sealed class CloudflareApiClientFailureTests
         var rig = ClientRig.Answering(status, BodyMarker);
 
         var thrown = await Assert.ThrowsAsync<CloudflareUnavailableException>(
-            () => rig.Client.ListRegistrationsAsync(rig.Connection, CancellationToken.None));
+            () => rig.Client.ProbeAsync(rig.Connection, CancellationToken.None));
 
         Assert.Equal((CloudflareFailureKind)kind, thrown.Kind);
         Assert.DoesNotContain(BodyMarker, thrown.Message, StringComparison.Ordinal);

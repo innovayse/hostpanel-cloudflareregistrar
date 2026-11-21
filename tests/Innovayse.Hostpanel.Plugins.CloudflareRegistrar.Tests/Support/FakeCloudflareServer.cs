@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Net;
 using System.Text;
 using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
 
 namespace Innovayse.Hostpanel.Plugins.CloudflareRegistrar.Tests.Support;
 
@@ -29,6 +30,15 @@ internal sealed class FakeCloudflareServer : HttpMessageHandler
 
     /// <summary>The state words of the workflows, by the status address and the domain name.</summary>
     private readonly Dictionary<string, string> _workflows = new(StringComparer.Ordinal);
+
+    /// <summary>The DNSSEC of the zones, by domain name.</summary>
+    private readonly Dictionary<string, FakeDnssec> _dnssec = new(StringComparer.Ordinal);
+
+    /// <summary>The prefix of the cursor the fake gives for the next page of the registrations.</summary>
+    private const string CursorPrefix = "next-";
+
+    /// <summary>The members of a CAA record in the text Cloudflare gives for its content.</summary>
+    private static readonly Regex CaaContent = new("^(\\d+) (\\w+) \"(.*)\"$", RegexOptions.CultureInvariant);
 
     /// <summary>The number the next record gets.</summary>
     private int _nextRecord = 1;
@@ -62,6 +72,9 @@ internal sealed class FakeCloudflareServer : HttpMessageHandler
 
     /// <summary>Gets or sets the state word an update workflow ends in.</summary>
     public string UpdateState { get; set; } = "succeeded";
+
+    /// <summary>Gets the entries a domain search answers with, as Cloudflare writes them, in order.</summary>
+    public List<JsonObject> SearchEntries { get; } = [];
 
     /// <summary>
     /// Gets the members the registration schema of an extension defines, by extension; an extension not listed
@@ -148,6 +161,8 @@ internal sealed class FakeCloudflareServer : HttpMessageHandler
     /// <param name="content">The value as Cloudflare writes it.</param>
     /// <param name="ttl">The time to live, where 1 stands for automatic.</param>
     /// <param name="priority">The priority, or null.</param>
+    /// <param name="proxied">Whether Cloudflare proxies the record.</param>
+    /// <param name="comment">The note kept with the record, or null for none.</param>
     /// <returns>The record.</returns>
     public FakeRecord AddRecord(
         string name,
@@ -155,11 +170,28 @@ internal sealed class FakeCloudflareServer : HttpMessageHandler
         string host,
         string content,
         int ttl = 1,
-        int? priority = null)
+        int? priority = null,
+        bool proxied = false,
+        string? comment = null)
     {
-        var record = new FakeRecord(NextRecordId(), type, FullName(host, name), content, ttl, priority);
+        var id = NextRecordId();
+        var record = new FakeRecord(id, type, FullName(host, name), content, ttl, priority, proxied, comment);
         _zones[name].Add(record);
         return record;
+    }
+
+    /// <summary>Gets the DNSSEC of a zone, which is off until a test turns it on.</summary>
+    /// <param name="name">The domain name.</param>
+    /// <returns>The DNSSEC, which a test may change.</returns>
+    public FakeDnssec DnssecOf(string name)
+    {
+        if (!_dnssec.TryGetValue(name, out var dnssec))
+        {
+            dnssec = new FakeDnssec();
+            _dnssec[name] = dnssec;
+        }
+
+        return dnssec;
     }
 
     /// <inheritdoc/>
@@ -326,12 +358,22 @@ internal sealed class FakeCloudflareServer : HttpMessageHandler
             ["name"] = record.Name,
             ["content"] = record.Content,
             ["ttl"] = record.Ttl,
-            ["proxied"] = false,
-            ["comment"] = null,
+            ["proxied"] = record.Proxied,
+            ["comment"] = record.Comment,
         };
         if (record.Priority is { } priority)
         {
             json["priority"] = priority;
+        }
+
+        if (record.Type == "CAA" && CaaContent.Match(record.Content) is { Success: true } caa)
+        {
+            json["data"] = new JsonObject
+            {
+                ["flags"] = int.Parse(caa.Groups[1].Value, CultureInfo.InvariantCulture),
+                ["tag"] = caa.Groups[2].Value,
+                ["value"] = caa.Groups[3].Value,
+            };
         }
 
         return json;
@@ -399,6 +441,11 @@ internal sealed class FakeCloudflareServer : HttpMessageHandler
             return CheckDomain(request);
         }
 
+        if (rest is ["domain-search"])
+        {
+            return isSandbox ? NoRoute() : SearchDomains(request);
+        }
+
         if (rest is ["domain-transfer-check"])
         {
             return isSandbox ? NoRoute() : CheckTransfer(request);
@@ -428,7 +475,7 @@ internal sealed class FakeCloudflareServer : HttpMessageHandler
     /// <returns>The response.</returns>
     private HttpResponseMessage RouteRegistrations(RecordedRequest request)
     {
-        return request.Method == HttpMethod.Get ? ListRegistrations() : Register(request);
+        return request.Method == HttpMethod.Get ? ListRegistrations(request) : Register(request);
     }
 
     /// <summary>Answers a call on one registration: the read, or an update.</summary>
@@ -440,18 +487,74 @@ internal sealed class FakeCloudflareServer : HttpMessageHandler
         return request.Method == HttpMethod.Get ? ReadRegistration(name) : UpdateRegistration(request, name);
     }
 
-    /// <summary>Answers the list of registrations.</summary>
+    /// <summary>
+    /// Answers one page of the list of registrations. The list pages by cursor and not by page number: the cursor of
+    /// the next page is in <c>result_info</c> and is empty on the last page.
+    /// </summary>
+    /// <param name="request">The request.</param>
     /// <returns>The response.</returns>
-    private HttpResponseMessage ListRegistrations()
+    private HttpResponseMessage ListRegistrations(RecordedRequest request)
     {
+        var cursor = QueryValue(request.Route, "cursor");
+        var start = string.IsNullOrEmpty(cursor)
+            ? 0
+            : int.Parse(cursor[CursorPrefix.Length..], CultureInfo.InvariantCulture);
+        var perPage = int.Parse(QueryValue(request.Route, "per_page") ?? "20", CultureInfo.InvariantCulture);
         var result = new JsonArray();
-        foreach (var (name, registration) in _registrations)
+        foreach (var (name, registration) in _registrations.Skip(start).Take(perPage))
         {
             result.Add(RegistrationJson(name, registration));
         }
 
-        var info = new JsonObject { ["count"] = result.Count, ["cursor"] = string.Empty, ["per_page"] = 20 };
+        var next = start + perPage < _registrations.Count
+            ? CursorPrefix + (start + perPage).ToString(CultureInfo.InvariantCulture)
+            : string.Empty;
+        var info = new JsonObject { ["count"] = result.Count, ["cursor"] = next, ["per_page"] = perPage };
         return Envelope(HttpStatusCode.OK, result, info);
+    }
+
+    /// <summary>Answers a domain search with the entries a test arranged, as many as the limit allows.</summary>
+    /// <param name="request">The request.</param>
+    /// <returns>The response.</returns>
+    private HttpResponseMessage SearchDomains(RecordedRequest request)
+    {
+        var limit = int.Parse(QueryValue(request.Route, "limit") ?? "20", CultureInfo.InvariantCulture);
+        var domains = new JsonArray();
+        foreach (var entry in SearchEntries.Take(limit))
+        {
+            domains.Add(JsonNode.Parse(entry.ToJsonString()));
+        }
+
+        return Envelope(HttpStatusCode.OK, new JsonObject { ["domains"] = domains });
+    }
+
+    /// <summary>Answers the DNSSEC of a zone: the read, or a change.</summary>
+    /// <param name="request">The request.</param>
+    /// <param name="zoneId">The identifier of the zone.</param>
+    /// <returns>The response.</returns>
+    private HttpResponseMessage RouteDnssec(RecordedRequest request, string zoneId)
+    {
+        if (DomainOfZone(zoneId) is not { } domain)
+        {
+            return Failure(HttpStatusCode.NotFound);
+        }
+
+        var dnssec = DnssecOf(domain);
+        if (request.Method == HttpMethod.Patch && BodyOf(request)["status"]?.GetValue<string>() == "disabled")
+        {
+            dnssec.Status = dnssec.StatusAfterDisable;
+        }
+
+        return Envelope(
+            HttpStatusCode.OK,
+            new JsonObject
+            {
+                ["status"] = dnssec.Status,
+                ["key_tag"] = FakeDnssec.KeyTag,
+                ["algorithm"] = FakeDnssec.Algorithm,
+                ["digest_type"] = FakeDnssec.DigestType,
+                ["digest"] = FakeDnssec.Digest,
+            });
     }
 
     /// <summary>Answers a read of one registration.</summary>
@@ -639,6 +742,8 @@ internal sealed class FakeCloudflareServer : HttpMessageHandler
         {
             case ["zones"]:
                 return ListZones(request);
+            case ["zones", var zone, "dnssec"]:
+                return RouteDnssec(request, zone);
             case ["zones", var zone, "dns_records"]:
                 return RouteRecords(request, zone);
             case ["zones", var zone, "dns_records", var id]:
@@ -748,7 +853,7 @@ internal sealed class FakeCloudflareServer : HttpMessageHandler
             return Failure(HttpStatusCode.NotFound);
         }
 
-        var record = FromBody(id, BodyOf(request));
+        var record = FromBody(id, BodyOf(request), _zones[domain][index]);
         _zones[domain][index] = record;
         return Envelope(HttpStatusCode.OK, RecordJson(record));
     }
@@ -770,16 +875,33 @@ internal sealed class FakeCloudflareServer : HttpMessageHandler
     /// <summary>Builds a record from the body of a request.</summary>
     /// <param name="id">The identifier of the record.</param>
     /// <param name="body">The body.</param>
+    /// <param name="held">The record being changed; its proxy flag and comment stay when the body omits them.</param>
     /// <returns>The record.</returns>
-    private static FakeRecord FromBody(string id, JsonObject body)
+    private static FakeRecord FromBody(string id, JsonObject body, FakeRecord? held = null)
     {
+        var content = body["data"] is JsonObject data
+            ? CaaText(data)
+            : body["content"]?.GetValue<string>() ?? string.Empty;
         return new FakeRecord(
             id,
             body["type"]?.GetValue<string>() ?? string.Empty,
             body["name"]?.GetValue<string>() ?? string.Empty,
-            body["content"]?.GetValue<string>() ?? string.Empty,
+            content,
             body["ttl"]?.GetValue<int>() ?? 1,
-            body["priority"]?.GetValue<int>());
+            body["priority"]?.GetValue<int>(),
+            body["proxied"]?.GetValue<bool>() ?? held?.Proxied ?? false,
+            body.ContainsKey("comment") ? body["comment"]?.GetValue<string>() : held?.Comment);
+    }
+
+    /// <summary>Writes the members of a CAA record as the text Cloudflare gives for its content.</summary>
+    /// <param name="data">The <c>data</c> object of the body.</param>
+    /// <returns>The flags, the tag and the quoted value, separated by single spaces.</returns>
+    private static string CaaText(JsonObject data)
+    {
+        var flags = data["flags"]?.GetValue<int>();
+        var tag = data["tag"]?.GetValue<string>();
+        var value = data["value"]?.GetValue<string>();
+        return string.Create(CultureInfo.InvariantCulture, $"{flags} {tag} \"{value}\"");
     }
 
     /// <summary>Builds the result info of a page.</summary>

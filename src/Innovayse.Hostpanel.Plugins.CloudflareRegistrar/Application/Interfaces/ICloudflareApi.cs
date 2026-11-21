@@ -114,12 +114,41 @@ internal interface ICloudflareApi
         bool enabled,
         CancellationToken ct);
 
-    /// <summary>Reads the first registration of the account, to see whether the token is accepted.</summary>
+    /// <summary>
+    /// Reads the first registration of the account, to see whether the token is accepted. Only the envelope of the
+    /// answer is checked, not the registrations in it.
+    /// </summary>
     /// <param name="connection">The checked account.</param>
     /// <param name="ct">Cancellation token.</param>
     /// <returns>Accepted, or the refusal.</returns>
     /// <exception cref="CloudflareUnavailableException">Cloudflare did not give a usable answer.</exception>
-    Task<CloudflareReply> ListRegistrationsAsync(CloudflareConnection connection, CancellationToken ct);
+    Task<CloudflareReply> ProbeAsync(CloudflareConnection connection, CancellationToken ct);
+
+    /// <summary>Reads one page of the registrations of the account.</summary>
+    /// <param name="connection">The checked account.</param>
+    /// <param name="cursor">The cursor Cloudflare gave for the page, or null for the first page.</param>
+    /// <param name="pageSize">The most registrations to ask for.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>The page, or the refusal; a refusal tells the token is not accepted.</returns>
+    /// <exception cref="CloudflareUnavailableException">Cloudflare did not give a usable answer.</exception>
+    Task<CloudflareReply<CloudflareRegistrationPage>> ListRegistrationsAsync(
+        CloudflareConnection connection,
+        string? cursor,
+        int pageSize,
+        CancellationToken ct);
+
+    /// <summary>Searches for domain names that match a term. Read only.</summary>
+    /// <param name="connection">The checked account.</param>
+    /// <param name="term">The word or phrase to search for.</param>
+    /// <param name="limit">The most names to ask for.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>The names that can be registered through the API, or the refusal.</returns>
+    /// <exception cref="CloudflareUnavailableException">Cloudflare did not give a usable answer.</exception>
+    Task<CloudflareReply<IReadOnlyList<CloudflareDomainName>>> SearchAsync(
+        CloudflareConnection connection,
+        string term,
+        int limit,
+        CancellationToken ct);
 
     /// <summary>Finds the DNS zone of a domain in the account.</summary>
     /// <param name="connection">The checked account.</param>
@@ -130,6 +159,28 @@ internal interface ICloudflareApi
     Task<CloudflareReply<CloudflareZone>> GetZoneAsync(
         CloudflareConnection connection,
         CloudflareDomainName domain,
+        CancellationToken ct);
+
+    /// <summary>Reads the DNSSEC of a zone.</summary>
+    /// <param name="connection">The checked account.</param>
+    /// <param name="zone">The zone.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>Where DNSSEC stands and the record it publishes, or the refusal.</returns>
+    /// <exception cref="CloudflareUnavailableException">Cloudflare did not give a usable answer.</exception>
+    Task<CloudflareReply<CloudflareDnssec>> GetDnssecAsync(
+        CloudflareConnection connection,
+        CloudflareZone zone,
+        CancellationToken ct);
+
+    /// <summary>Switches the DNSSEC of a zone off.</summary>
+    /// <param name="connection">The checked account.</param>
+    /// <param name="zone">The zone.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>Where DNSSEC stands after the change, or the refusal.</returns>
+    /// <exception cref="CloudflareUnavailableException">Cloudflare did not give a usable answer.</exception>
+    Task<CloudflareReply<CloudflareDnssec>> DisableDnssecAsync(
+        CloudflareConnection connection,
+        CloudflareZone zone,
         CancellationToken ct);
 
     /// <summary>Reads the records of a zone that the plugin can represent.</summary>

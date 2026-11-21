@@ -1,3 +1,4 @@
+using Hostpanel.Sdk.Plugins.Registrar;
 using Innovayse.Hostpanel.Plugins.CloudflareRegistrar.Domain;
 using Innovayse.Hostpanel.Plugins.CloudflareRegistrar.Domain.Enums;
 using Innovayse.Hostpanel.Plugins.CloudflareRegistrar.Infrastructure.Mapping;
@@ -98,5 +99,43 @@ public sealed class CloudflareAvailabilityReaderTests
             "Test",
             Domain,
             Result(new CloudflareCheckedDomainWire("example.com", true, "gold", null))));
+    }
+
+    /// <summary>A premium name carries the price Cloudflare gives, exactly.</summary>
+    [Fact]
+    public void Read_PremiumWithPricing_CarriesThePrice()
+    {
+        var pricing = new CloudflarePricingWire("USD", "1250.00", "1250.00");
+        var wire = Result(new CloudflareCheckedDomainWire("example.com", true, "premium", null, pricing));
+
+        var availability = CloudflareAvailabilityReader.Read("Test", Domain, wire);
+
+        Assert.Equal(CloudflareUnavailableReason.DomainPremium, availability.Reason);
+        Assert.Equal(new RegistrarPremiumPrice("USD", 1250.00m, 1250.00m), availability.PremiumPrice);
+    }
+
+    /// <summary>A premium name without prices has no price, and a standard name never has one.</summary>
+    [Fact]
+    public void Read_PremiumWithoutPricingAndStandardWithPricing_HaveNoPrice()
+    {
+        var pricing = new CloudflarePricingWire("USD", "10.11", "10.11");
+        var premium = Result(new CloudflareCheckedDomainWire("example.com", true, "premium", null));
+        var standard = Result(new CloudflareCheckedDomainWire("example.com", true, "standard", null, pricing));
+
+        Assert.Null(CloudflareAvailabilityReader.Read("Test", Domain, premium).PremiumPrice);
+        Assert.Null(CloudflareAvailabilityReader.Read("Test", Domain, standard).PremiumPrice);
+    }
+
+    /// <summary>Prices of a premium name that cannot be read leave the answer with its reason and no price.</summary>
+    [Fact]
+    public void Read_PremiumWithUnreadablePricing_HasNoPrice()
+    {
+        var pricing = new CloudflarePricingWire("USD", "ten", "10.11");
+        var wire = Result(new CloudflareCheckedDomainWire("example.com", true, "premium", null, pricing));
+
+        var availability = CloudflareAvailabilityReader.Read("Test", Domain, wire);
+
+        Assert.Equal(CloudflareUnavailableReason.DomainPremium, availability.Reason);
+        Assert.Null(availability.PremiumPrice);
     }
 }

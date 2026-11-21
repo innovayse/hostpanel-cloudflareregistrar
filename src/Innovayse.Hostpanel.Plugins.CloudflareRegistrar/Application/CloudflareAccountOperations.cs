@@ -61,7 +61,7 @@ internal sealed class CloudflareAccountOperations
 
         try
         {
-            var reply = await _api.ListRegistrationsAsync(connection, ct);
+            var reply = await _api.ProbeAsync(connection, ct);
             if (reply.Refusal is null)
             {
                 return PanelConnectionTestResult.Connected(null, null);

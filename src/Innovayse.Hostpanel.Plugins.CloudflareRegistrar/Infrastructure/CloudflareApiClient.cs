@@ -194,7 +194,7 @@ internal sealed class CloudflareApiClient : ICloudflareApi
     }
 
     /// <inheritdoc/>
-    public async Task<CloudflareReply> ListRegistrationsAsync(CloudflareConnection connection, CancellationToken ct)
+    public async Task<CloudflareReply> ProbeAsync(CloudflareConnection connection, CancellationToken ct)
     {
         var path = CloudflarePaths.WithQuery(
             CloudflarePaths.RegistrationList(connection),
@@ -209,6 +209,81 @@ internal sealed class CloudflareApiClient : ICloudflareApi
         RequireDocumented(call, reply, OnlyOk);
         CloudflareEnvelopes.PageOf<CloudflareRegistrationWire>(call.Operation, reply.Body);
         return CloudflareReply.Accepted;
+    }
+
+    /// <inheritdoc/>
+    public Task<CloudflareReply<CloudflareRegistrationPage>> ListRegistrationsAsync(
+        CloudflareConnection connection,
+        string? cursor,
+        int pageSize,
+        CancellationToken ct)
+    {
+        var parameters = new List<(string Key, string Value)>
+        {
+            (CloudflareQueryKeys.PerPage, CloudflarePaths.Number(pageSize)),
+        };
+        if (cursor is not null)
+        {
+            parameters.Add((CloudflareQueryKeys.Cursor, cursor));
+        }
+
+        var call = new CloudflareCall(
+            CloudflareOperations.ListRegistrations,
+            HttpMethod.Get,
+            CloudflarePaths.WithQuery(CloudflarePaths.RegistrationList(connection), parameters.ToArray()));
+        return QueryAsync(
+            connection,
+            call,
+            body => CloudflareRegistrationPageReader.Read(
+                call.Operation,
+                CloudflareEnvelopes.PageOf<CloudflareRegistrationWire>(call.Operation, body)),
+            ct);
+    }
+
+    /// <inheritdoc/>
+    public Task<CloudflareReply<IReadOnlyList<CloudflareDomainName>>> SearchAsync(
+        CloudflareConnection connection,
+        string term,
+        int limit,
+        CancellationToken ct)
+    {
+        var path = CloudflarePaths.WithQuery(
+            CloudflarePaths.Search(connection),
+            (CloudflareQueryKeys.Term, term),
+            (CloudflareQueryKeys.Limit, CloudflarePaths.Number(limit)));
+        var call = new CloudflareCall(CloudflareOperations.SearchDomains, HttpMethod.Get, path);
+        return QueryAsync(
+            connection,
+            call,
+            body => CloudflareSuggestionReader.Read(
+                call.Operation,
+                CloudflareEnvelopes.ResultOf<CloudflareDomainCheckWire>(call.Operation, body)),
+            ct);
+    }
+
+    /// <inheritdoc/>
+    public Task<CloudflareReply<CloudflareDnssec>> GetDnssecAsync(
+        CloudflareConnection connection,
+        CloudflareZone zone,
+        CancellationToken ct)
+    {
+        var call = new CloudflareCall(CloudflareOperations.GetDnssec, HttpMethod.Get, CloudflarePaths.ZoneDnssec(zone));
+        return QueryAsync(connection, call, body => ReadDnssec(call.Operation, body), ct);
+    }
+
+    /// <inheritdoc/>
+    public Task<CloudflareReply<CloudflareDnssec>> DisableDnssecAsync(
+        CloudflareConnection connection,
+        CloudflareZone zone,
+        CancellationToken ct)
+    {
+        var change = new CloudflareDnssecChangeWire(CloudflareWords.WordOf(CloudflareDnssecStatus.Disabled));
+        var call = new CloudflareCall(
+            CloudflareOperations.DisableDnssec,
+            HttpMethod.Patch,
+            CloudflarePaths.ZoneDnssec(zone),
+            CloudflareJson.Write(change));
+        return QueryAsync(connection, call, body => ReadDnssec(call.Operation, body), ct);
     }
 
     /// <inheritdoc/>
@@ -360,6 +435,17 @@ internal sealed class CloudflareApiClient : ICloudflareApi
     {
         var page = CloudflareEnvelopes.PageOf<CloudflareZoneWire>(operation, body);
         return CloudflareZoneReader.Read(operation, domain, page);
+    }
+
+    /// <summary>Reads the answer to a read or a change of the DNSSEC of a zone.</summary>
+    /// <param name="operation">The name of the operation.</param>
+    /// <param name="body">The body of the answer.</param>
+    /// <returns>The DNSSEC.</returns>
+    /// <exception cref="CloudflareUnavailableException">The body is not what the documentation describes.</exception>
+    private static CloudflareDnssec ReadDnssec(string operation, string body)
+    {
+        var wire = CloudflareEnvelopes.ResultOf<CloudflareDnssecWire>(operation, body);
+        return CloudflareDnssecReader.Read(operation, wire);
     }
 
     /// <summary>Refuses a successful answer whose status the documentation does not give for the call.</summary>

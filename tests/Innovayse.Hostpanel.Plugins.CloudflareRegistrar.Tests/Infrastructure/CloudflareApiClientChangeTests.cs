@@ -282,4 +282,31 @@ public sealed class CloudflareApiClientChangeTests
         await Assert.ThrowsAsync<CloudflareUnavailableException>(
             () => rig.Client.UpdateRecordAsync(rig.Connection, Zone, "rec0002", record, CancellationToken.None));
     }
+
+    /// <summary>DNSSEC is switched off with a patch that carries the status and nothing else.</summary>
+    [Fact]
+    public async Task DisableDnssecAsync_Zone_PatchesTheStatusAndReadsTheStateAfterwards()
+    {
+        var rig = ClientRig.Answering(
+            HttpStatusCode.OK,
+            "{\"success\":true,\"result\":{\"status\":\"pending-disabled\"}}");
+
+        var reply = await rig.Client.DisableDnssecAsync(rig.Connection, Zone, CancellationToken.None);
+
+        var request = rig.OnlyRequest();
+        Assert.Equal(HttpMethod.Patch, request.Method);
+        Assert.Equal("/client/v4/zones/zone0001/dnssec", request.PathAndQuery);
+        Assert.Equal("{\"status\":\"disabled\"}", request.Body);
+        Assert.Equal(CloudflareDnssecStatus.PendingDisabled, reply.Value.Status);
+    }
+
+    /// <summary>An answer to the switch off that is not DNSSEC is not trusted.</summary>
+    [Fact]
+    public async Task DisableDnssecAsync_AnswerWithAnUnknownStatus_Throws()
+    {
+        var rig = ClientRig.Answering(HttpStatusCode.OK, "{\"success\":true,\"result\":{\"status\":\"maybe\"}}");
+
+        await Assert.ThrowsAsync<CloudflareUnavailableException>(
+            () => rig.Client.DisableDnssecAsync(rig.Connection, Zone, CancellationToken.None));
+    }
 }

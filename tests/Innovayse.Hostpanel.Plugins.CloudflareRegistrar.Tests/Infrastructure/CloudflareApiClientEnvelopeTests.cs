@@ -84,7 +84,7 @@ public sealed class CloudflareApiClientEnvelopeTests
         await Assert.ThrowsAsync<CloudflareUnavailableException>(
             () => get.Client.GetRegistrationAsync(get.Connection, get.Domain, CancellationToken.None));
         await Assert.ThrowsAsync<CloudflareUnavailableException>(
-            () => list.Client.ListRegistrationsAsync(list.Connection, CancellationToken.None));
+            () => list.Client.ProbeAsync(list.Connection, CancellationToken.None));
         await Assert.ThrowsAsync<CloudflareUnavailableException>(
             () => zones.Client.GetZoneAsync(zones.Connection, zones.Domain, CancellationToken.None));
         await Assert.ThrowsAsync<CloudflareUnavailableException>(
@@ -116,7 +116,7 @@ public sealed class CloudflareApiClientEnvelopeTests
         await Assert.ThrowsAsync<CloudflareUnavailableException>(
             () => get.Client.GetRegistrationAsync(get.Connection, get.Domain, CancellationToken.None));
         await Assert.ThrowsAsync<CloudflareUnavailableException>(
-            () => list.Client.ListRegistrationsAsync(list.Connection, CancellationToken.None));
+            () => list.Client.ProbeAsync(list.Connection, CancellationToken.None));
         await Assert.ThrowsAsync<CloudflareUnavailableException>(
             () => zones.Client.GetZoneAsync(zones.Connection, zones.Domain, CancellationToken.None));
         await Assert.ThrowsAsync<CloudflareUnavailableException>(
@@ -168,12 +168,12 @@ public sealed class CloudflareApiClientEnvelopeTests
     [Theory]
     [InlineData(HttpStatusCode.Unauthorized)]
     [InlineData(HttpStatusCode.Forbidden)]
-    public async Task ListRegistrationsAsync_RejectionWithoutAnEnvelope_Throws(HttpStatusCode status)
+    public async Task ProbeAsync_RejectionWithoutAnEnvelope_Throws(HttpStatusCode status)
     {
         var rig = ClientRig.Answering(status, "<html>" + BodyMarker + "</html>");
 
         var thrown = await Assert.ThrowsAsync<CloudflareUnavailableException>(
-            () => rig.Client.ListRegistrationsAsync(rig.Connection, CancellationToken.None));
+            () => rig.Client.ProbeAsync(rig.Connection, CancellationToken.None));
 
         Assert.Equal(CloudflareFailureKind.Unexpected, thrown.Kind);
         Assert.DoesNotContain(BodyMarker, thrown.Message, StringComparison.Ordinal);

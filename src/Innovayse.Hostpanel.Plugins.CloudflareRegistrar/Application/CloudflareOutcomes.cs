@@ -50,6 +50,24 @@ internal static class CloudflareOutcomes
         };
     }
 
+    /// <summary>Gets the SDK's availability reason for a name that a domain check says cannot be registered.</summary>
+    /// <param name="reason">
+    /// The reason the check gave, one that is answered as a value: <c>DomainUnavailable</c> or <c>DomainPremium</c>.
+    /// </param>
+    /// <returns>Registered for a taken name, premium for a premium one.</returns>
+    /// <exception cref="ArgumentOutOfRangeException">
+    /// <paramref name="reason"/> is a reason that is refused instead of answered, or not a defined value.
+    /// </exception>
+    public static RegistrarAvailabilityReason AvailabilityReasonOf(CloudflareUnavailableReason reason)
+    {
+        return reason switch
+        {
+            CloudflareUnavailableReason.DomainUnavailable => RegistrarAvailabilityReason.Registered,
+            CloudflareUnavailableReason.DomainPremium => RegistrarAvailabilityReason.Premium,
+            _ => throw new ArgumentOutOfRangeException(nameof(reason), reason, "Not a reason answered as a value."),
+        };
+    }
+
     /// <summary>Gets the SDK's refusal reason for a domain that a transfer check says cannot move in.</summary>
     /// <param name="reasons">The reasons the check gave; at least one.</param>
     /// <returns>

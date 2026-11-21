@@ -180,12 +180,12 @@ public sealed class CloudflareApiClientReadTests
 
     /// <summary>The first registration is read with a page size of one to see whether the token is accepted.</summary>
     [Fact]
-    public async Task ListRegistrationsAsync_Account_ReadsOneRegistration()
+    public async Task ProbeAsync_Account_ReadsOneRegistration()
     {
         var rig = ClientRig.Answering(
             HttpStatusCode.OK, "{\"success\":true,\"result\":[],\"result_info\":{\"cursor\":\"\"}}");
 
-        var reply = await rig.Client.ListRegistrationsAsync(rig.Connection, CancellationToken.None);
+        var reply = await rig.Client.ProbeAsync(rig.Connection, CancellationToken.None);
 
         Assert.Null(reply.Refusal);
         Assert.Equal("/client/v4/" + Registrations + "?per_page=1", rig.OnlyRequest().PathAndQuery);
@@ -193,12 +193,31 @@ public sealed class CloudflareApiClientReadTests
 
     /// <summary>A list that is not a list is not trusted.</summary>
     [Fact]
-    public async Task ListRegistrationsAsync_NotAList_Throws()
+    public async Task ProbeAsync_NotAList_Throws()
     {
         var rig = ClientRig.Answering(HttpStatusCode.OK, "not json");
 
         await Assert.ThrowsAsync<CloudflareUnavailableException>(
-            () => rig.Client.ListRegistrationsAsync(rig.Connection, CancellationToken.None));
+            () => rig.Client.ProbeAsync(rig.Connection, CancellationToken.None));
+    }
+
+    /// <summary>
+    /// The probe only checks that the token is accepted, so a registration with a status the documentation does not
+    /// list does not fail a valid token, while the list of domains still refuses to read that row.
+    /// </summary>
+    [Fact]
+    public async Task ProbeAsync_RegistrationWithAnUnknownStatus_IsStillAccepted()
+    {
+        var body = "{\"success\":true,\"result\":[{\"domain_name\":\"example.com\",\"status\":\"mystery\"}],"
+            + "\"result_info\":{\"cursor\":\"\"}}";
+        var probe = ClientRig.Answering(HttpStatusCode.OK, body);
+        var list = ClientRig.Answering(HttpStatusCode.OK, body);
+
+        var reply = await probe.Client.ProbeAsync(probe.Connection, CancellationToken.None);
+
+        Assert.Null(reply.Refusal);
+        await Assert.ThrowsAsync<CloudflareUnavailableException>(
+            () => list.Client.ListRegistrationsAsync(list.Connection, null, 50, CancellationToken.None));
     }
 
     /// <summary>The records are read page by page until the last one, and unsupported types are left out.</summary>
@@ -206,8 +225,8 @@ public sealed class CloudflareApiClientReadTests
     public async Task GetRecordsAsync_SeveralPages_AreReadUntilTheLastAndUnsupportedTypesLeftOut()
     {
         var first = "{\"success\":true,\"result\":[{\"id\":\"rec0001\",\"type\":\"A\",\"name\":\"www.example.com\","
-            + "\"content\":\"192.0.2.1\",\"ttl\":1,\"proxied\":true},{\"id\":\"rec0002\",\"type\":\"CAA\","
-            + "\"name\":\"example.com\",\"content\":\"0 issue x\",\"ttl\":1}],"
+            + "\"content\":\"192.0.2.1\",\"ttl\":1,\"proxied\":true},{\"id\":\"rec0002\",\"type\":\"SRV\","
+            + "\"name\":\"example.com\",\"content\":\"0 5 5060 sip.example.net\",\"ttl\":1}],"
             + "\"result_info\":{\"page\":1,\"total_pages\":2}}";
         var second = "{\"success\":true,\"result\":[{\"id\":\"rec0003\",\"type\":\"MX\",\"name\":\"example.com\","
             + "\"content\":\"mail.example.net\",\"ttl\":300,\"priority\":10}],"
@@ -229,7 +248,10 @@ public sealed class CloudflareApiClientReadTests
         Assert.Equal(
             new[]
             {
-                new RegistrarDnsRecord("rec0001", RegistrarDnsRecordType.A, "www", "192.0.2.1", 0, null),
+                new RegistrarDnsRecord("rec0001", RegistrarDnsRecordType.A, "www", "192.0.2.1", 0, null)
+                {
+                    Proxied = true,
+                },
                 new RegistrarDnsRecord("rec0003", RegistrarDnsRecordType.Mx, "@", "mail.example.net", 300, 10),
             },
             reply.Value);
@@ -295,5 +317,65 @@ public sealed class CloudflareApiClientReadTests
 
         Assert.Equal("{\"domains\":[{\"domain_name\":\"example.com\"}]}", rig.OnlyRequest().Body);
         Assert.True(reply.Value.IsTransferable);
+    }
+
+    /// <summary>A page of the list is asked for by its cursor, and the cursor of the next page is read.</summary>
+    [Fact]
+    public async Task ListRegistrationsAsync_WithACursor_AsksForThePageAndReadsTheNextCursor()
+    {
+        var rig = ClientRig.Answering(
+            HttpStatusCode.OK,
+            "{\"success\":true,\"result\":[{\"domain_name\":\"example.com\",\"status\":\"active\","
+            + "\"expires_at\":\"2027-03-04T05:06:07Z\",\"auto_renew\":true,\"privacy_mode\":\"redaction\","
+            + "\"locked\":false}],\"result_info\":{\"count\":1,\"cursor\":\"next 2\",\"per_page\":50}}");
+
+        var reply = await rig.Client.ListRegistrationsAsync(rig.Connection, "a b&c", 50, CancellationToken.None);
+
+        Assert.Equal(
+            "/client/v4/" + Registrations + "?per_page=50&cursor=a%20b%26c",
+            rig.OnlyRequest().PathAndQuery);
+        Assert.Equal("example.com", Assert.Single(reply.Value.Registrations).Name.Name);
+        Assert.Equal("next 2", reply.Value.NextCursor);
+    }
+
+    /// <summary>
+    /// The search is asked for the escaped term and the limit, and the names that can be registered are read.
+    /// </summary>
+    [Fact]
+    public async Task SearchAsync_Term_IsEscapedAndTheRegistrableNamesAreRead()
+    {
+        var rig = ClientRig.Answering(
+            HttpStatusCode.OK,
+            "{\"success\":true,\"result\":{\"domains\":[{\"name\":\"my-shop.com\",\"registrable\":true,"
+            + "\"tier\":\"standard\",\"pricing\":{\"currency\":\"USD\",\"registration_cost\":\"8.57\","
+            + "\"renewal_cost\":\"8.57\"}},{\"name\":\"my-shop.net\",\"registrable\":false}]}}");
+
+        var reply = await rig.Client.SearchAsync(rig.Connection, "my shop", 5, CancellationToken.None);
+
+        var request = rig.OnlyRequest();
+        Assert.Equal(HttpMethod.Get, request.Method);
+        Assert.Equal(
+            "/client/v4/accounts/" + CloudflareHarness.AccountId + "/registrar/domain-search?q=my%20shop&limit=5",
+            request.PathAndQuery);
+        Assert.Equal("my-shop.com", Assert.Single(reply.Value).Name);
+    }
+
+    /// <summary>The DNSSEC of a zone is read from the zone and understood.</summary>
+    [Fact]
+    public async Task GetDnssecAsync_Zone_IsReadFromItsAddressAndUnderstood()
+    {
+        var rig = ClientRig.Answering(
+            HttpStatusCode.OK,
+            "{\"success\":true,\"result\":{\"status\":\"active\",\"key_tag\":42,\"algorithm\":\"13\","
+            + "\"digest_type\":\"2\",\"digest\":\"ABCDEF\",\"ds\":\"example.com. 3600 IN DS 42 13 2 ABCDEF\"}}");
+        var zone = new CloudflareZone(ZoneId, rig.Domain);
+
+        var reply = await rig.Client.GetDnssecAsync(rig.Connection, zone, CancellationToken.None);
+
+        var request = rig.OnlyRequest();
+        Assert.Equal(HttpMethod.Get, request.Method);
+        Assert.Equal("/client/v4/zones/zone0001/dnssec", request.PathAndQuery);
+        Assert.Equal(CloudflareDnssecStatus.Active, reply.Value.Status);
+        Assert.Equal(new RegistrarDsRecord(42, 13, 2, "ABCDEF"), Assert.Single(reply.Value.Records));
     }
 }

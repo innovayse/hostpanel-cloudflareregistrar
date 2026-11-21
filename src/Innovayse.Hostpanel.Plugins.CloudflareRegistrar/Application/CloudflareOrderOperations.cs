@@ -64,9 +64,19 @@ internal sealed class CloudflareOrderOperations
         }
 
         var refused = CloudflareOutcomes.RegistrationReasonOf(reason);
-        return refused == RegistrarRefusalReason.DomainUnavailable
-            ? ValueResult<RegistrarAvailability, RegistrarRefusalReason>.Done(new RegistrarAvailability(false))
-            : ValueResult<RegistrarAvailability, RegistrarRefusalReason>.Refused(refused);
+        if (refused != RegistrarRefusalReason.DomainUnavailable)
+        {
+            return ValueResult<RegistrarAvailability, RegistrarRefusalReason>.Refused(refused);
+        }
+
+        // Cloudflare does not register a premium name through the API, so it stays not available; the reason and the
+        // price are only what the host may show.
+        return ValueResult<RegistrarAvailability, RegistrarRefusalReason>.Done(
+            new RegistrarAvailability(false)
+            {
+                Reason = CloudflareOutcomes.AvailabilityReasonOf(reason),
+                PremiumPrice = reply.Value.PremiumPrice,
+            });
     }
 
     /// <summary>Registers a domain, unless the account already holds it.</summary>
@@ -75,8 +85,10 @@ internal sealed class CloudflareOrderOperations
     /// <returns>
     /// The order, <c>AlreadyApplied</c> for a domain the account holds or one whose registration is under way, or a
     /// refusal; top level domain not supported for an extension whose registration schema asks for registry specific
-    /// contact values or acknowledgements, which the plugin does not send. The name servers of the context are not
-    /// sent: every domain at Cloudflare Registrar uses Cloudflare's own.
+    /// contact values or acknowledgements, which the plugin does not send, and for an order that carries registry
+    /// attributes, which it cannot send either. The name servers and the role contacts of the context are not sent:
+    /// every domain at Cloudflare Registrar uses Cloudflare's own name servers, and the registrant is the only contact
+    /// the API takes from a caller.
     /// </returns>
     /// <exception cref="CloudflareUnavailableException">
     /// Cloudflare did not give a usable answer, or the registration workflow failed with a reason the API does not
@@ -104,6 +116,11 @@ internal sealed class CloudflareOrderOperations
         if (!CloudflareContacts.IsComplete(context.Contact))
         {
             return Refused(RegistrarRefusalReason.ContactInvalid);
+        }
+
+        if (RefuseExtendedAttributes(context.ExtendedAttributes) is { } carried)
+        {
+            return carried;
         }
 
         if (await AnswerFromHeldAsync(connection, domain, CloudflareWorkflowKind.Registration, ct) is { } held)
@@ -144,8 +161,9 @@ internal sealed class CloudflareOrderOperations
     /// <param name="ct">Cancellation token.</param>
     /// <returns>
     /// The order, <c>AlreadyApplied</c> for a transfer under way or done, <c>NotSupported</c> in test mode, or a
-    /// refusal that a read only transfer check gave for a documented reason. A name below <c>.uk</c> needs no
-    /// authorization code and none is sent for it; every other name without one is refused.
+    /// refusal that a read only transfer check gave for a documented reason, or for an order that carries registry
+    /// attributes. A name below <c>.uk</c> needs no authorization code and none is sent for it; every other name
+    /// without one is refused. The period of the context is not sent: the transfer call has no term.
     /// </returns>
     /// <exception cref="CloudflareUnavailableException">
     /// Cloudflare did not give a usable answer, or the transfer workflow failed with a reason the API does not
@@ -178,6 +196,11 @@ internal sealed class CloudflareOrderOperations
         if (!CloudflareContacts.IsComplete(context.Contact))
         {
             return Refused(RegistrarRefusalReason.ContactInvalid);
+        }
+
+        if (RefuseExtendedAttributes(context.ExtendedAttributes) is { } carried)
+        {
+            return carried;
         }
 
         if (await AnswerFromHeldAsync(connection, domain, CloudflareWorkflowKind.Transfer, ct) is { } held)
@@ -310,6 +333,21 @@ internal sealed class CloudflareOrderOperations
         }
 
         return extension.Value.CanBeRegistered ? null : Refused(RegistrarRefusalReason.TldNotSupported);
+    }
+
+    /// <summary>
+    /// Refuses an order that carries registry attributes, which the plugin cannot send. The registration call takes
+    /// registry specific values as a map whose keys and value types come from the registration schema of the extension,
+    /// and the documentation does not describe that schema, so no value is sent on a guess. Dropping them would place
+    /// an order the registry can reject or accept with the wrong data, so the order is refused before anything is
+    /// bought. The transfer call takes no such values at all.
+    /// </summary>
+    /// <param name="attributes">The attributes the host sent, by the registry's own key.</param>
+    /// <returns>A refusal, top level domain not supported, for attributes; null when there are none.</returns>
+    private static ValueResult<RegistrarOrder, RegistrarRefusalReason>? RefuseExtendedAttributes(
+        IReadOnlyDictionary<string, string> attributes)
+    {
+        return attributes.Count == 0 ? null : Refused(RegistrarRefusalReason.TldNotSupported);
     }
 
     /// <summary>Tells whether a registration is one the account has, or is about to have.</summary>

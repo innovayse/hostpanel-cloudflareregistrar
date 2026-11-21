@@ -154,5 +154,28 @@ public sealed class CloudflareWordsTests
         Assert.Null(CloudflareWords.ReasonOf(word));
         Assert.Null(CloudflareWords.TransferReasonOf(word));
         Assert.Null(CloudflareWords.PrivacyModeOf(word));
+        Assert.Null(CloudflareWords.DnssecStatusOf(word));
+    }
+
+    /// <summary>Every DNSSEC status word is read as its status, and written back as the same word.</summary>
+    /// <param name="word">The word.</param>
+    /// <param name="status">The status.</param>
+    [Theory]
+    [InlineData("active", CloudflareDnssecStatus.Active)]
+    [InlineData("pending", CloudflareDnssecStatus.Pending)]
+    [InlineData("disabled", CloudflareDnssecStatus.Disabled)]
+    [InlineData("pending-disabled", CloudflareDnssecStatus.PendingDisabled)]
+    [InlineData("error", CloudflareDnssecStatus.Error)]
+    public void DnssecStatuses_RoundTrip(string word, CloudflareDnssecStatus status)
+    {
+        Assert.Equal(status, CloudflareWords.DnssecStatusOf(word));
+        Assert.Equal(word, CloudflareWords.WordOf(status));
+    }
+
+    /// <summary>A value that is not a DNSSEC status has no word.</summary>
+    [Fact]
+    public void WordOf_UndefinedDnssecStatus_Throws()
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(() => CloudflareWords.WordOf((CloudflareDnssecStatus)99));
     }
 }

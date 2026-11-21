@@ -16,6 +16,16 @@ internal static class CloudflareWords
     /// <summary>The tier word of a premium price.</summary>
     public const string PremiumTier = "premium";
 
+    /// <summary>The statuses of the DNSSEC of a zone, as the documentation lists them.</summary>
+    private static readonly Dictionary<string, CloudflareDnssecStatus> DnssecStatuses = new(StringComparer.Ordinal)
+    {
+        ["active"] = CloudflareDnssecStatus.Active,
+        ["pending"] = CloudflareDnssecStatus.Pending,
+        ["disabled"] = CloudflareDnssecStatus.Disabled,
+        ["pending-disabled"] = CloudflareDnssecStatus.PendingDisabled,
+        ["error"] = CloudflareDnssecStatus.Error,
+    };
+
     /// <summary>The statuses of a registration, as the documentation lists them.</summary>
     private static readonly Dictionary<string, CloudflareDomainStatus> Statuses = new(StringComparer.Ordinal)
     {
@@ -118,18 +128,51 @@ internal static class CloudflareWords
         return Lookup(TransferReasons, word);
     }
 
+    /// <summary>Reads the status word of the DNSSEC of a zone.</summary>
+    /// <param name="word">The word Cloudflare sent, or null.</param>
+    /// <returns>The status, or null when the word is not one of the documented list.</returns>
+    public static CloudflareDnssecStatus? DnssecStatusOf(string? word)
+    {
+        return Lookup(DnssecStatuses, word);
+    }
+
+    /// <summary>Gets the word that asks Cloudflare to put the DNSSEC of a zone in a status.</summary>
+    /// <param name="status">The status.</param>
+    /// <returns>The word the documentation names for it.</returns>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="status"/> is not a defined value.</exception>
+    public static string WordOf(CloudflareDnssecStatus status)
+    {
+        return WordIn(DnssecStatuses, status)
+            ?? throw new ArgumentOutOfRangeException(nameof(status), status, "Not a DNSSEC status.");
+    }
+
     /// <summary>Gets the word that asks Cloudflare for a privacy mode.</summary>
     /// <param name="mode">The mode.</param>
     /// <returns>The word the documentation names for it.</returns>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="mode"/> is not a defined value.</exception>
     public static string WordOf(CloudflarePrivacyMode mode)
     {
-        return mode switch
+        return WordIn(PrivacyModes, mode)
+            ?? throw new ArgumentOutOfRangeException(nameof(mode), mode, "Not a privacy mode.");
+    }
+
+    /// <summary>Finds the word a table holds for a value, so one table serves the reading and the writing.</summary>
+    /// <typeparam name="T">The value the table maps to.</typeparam>
+    /// <param name="table">The table.</param>
+    /// <param name="value">The value.</param>
+    /// <returns>The word, or null when the table holds no word for the value.</returns>
+    private static string? WordIn<T>(Dictionary<string, T> table, T value)
+        where T : struct, Enum
+    {
+        foreach (var (word, known) in table)
         {
-            CloudflarePrivacyMode.Off => "off",
-            CloudflarePrivacyMode.Redaction => "redaction",
-            _ => throw new ArgumentOutOfRangeException(nameof(mode), mode, "Not a privacy mode."),
-        };
+            if (EqualityComparer<T>.Default.Equals(known, value))
+            {
+                return word;
+            }
+        }
+
+        return null;
     }
 
     /// <summary>Looks a word up in a table.</summary>
