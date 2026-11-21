@@ -9,7 +9,7 @@ external plugin: a separate .NET class library that references only the publishe
 implements `IRegistrarOperationsPlugin`.
 
 - Plugin id: `cloudflareregistrar`, type `Registrar`, capability `registrarOperations`, manifest version 2.
-- SDK: `Hostpanel.Sdk` **3.10.0** from nuget.org, pinned in `Directory.Packages.props`. The manifest declares
+- SDK: `Hostpanel.Sdk` **3.11.0** from nuget.org, pinned in `Directory.Packages.props`. The manifest declares
   `"sdkVersion": "1.0"`, the plugin contract level the host accepts (exactly that value), which is not the package
   version.
 - Target: `net8.0`.
@@ -163,12 +163,13 @@ is passed on.
 
 ## Credentials and environments
 
-The settings are the ones the host maps to the connection:
+The host builds the `RegistrarConnection` from the saved settings by the `connectionRole` each setting declares in
+`plugin.json` (SDK 3.11.0), whatever the setting is called:
 
-- `api_username` sets the connection member `AccountName`: the identifier of the Cloudflare account (letters and digits,
+- `api_username` (role `accountName`) sets the connection member `AccountName`: the identifier of the Cloudflare account (letters and digits,
   at most 32 characters).
-- `api_key` sets the connection member `ApiKey`: a Cloudflare API token. Stored encrypted.
-- `test_mode` sets the connection member `TestMode`: use the Registrar sandbox.
+- `api_key` (role `apiKey`) sets the connection member `ApiKey`: a Cloudflare API token. Stored encrypted.
+- `test_mode` (role `testMode`) sets the connection member `TestMode`: use the Registrar sandbox.
 
 The token goes in the `Authorization: Bearer` header and nowhere else; it is never in an address, a body, a log line, an
 exception or a printed record. A token or an identifier with a character outside letters, digits, hyphen and

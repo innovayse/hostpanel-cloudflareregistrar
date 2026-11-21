@@ -121,6 +121,21 @@ public sealed class PluginManifestTests
         Assert.Equal("false", settings["test_mode"].Default);
     }
 
+    /// <summary>
+    /// The settings declare which member of the connection each one fills, so the host builds the connection from them
+    /// whatever they are called. There is no address setting, because the endpoint is fixed.
+    /// </summary>
+    [Fact]
+    public void Manifest_DeclaresTheConnectionRoleOfEverySetting()
+    {
+        var roles = Load().GetSettings().ToDictionary(setting => setting.Key, setting => setting.ConnectionRole);
+
+        Assert.Equal(RegistrarConnectionRole.AccountName, roles["api_username"]);
+        Assert.Equal(RegistrarConnectionRole.ApiKey, roles["api_key"]);
+        Assert.Equal(RegistrarConnectionRole.TestMode, roles["test_mode"]);
+        Assert.Equal(3, roles.Count);
+    }
+
     /// <summary>Every label and help text the manifest points at is written in English, Russian and Armenian.</summary>
     [Fact]
     public void Manifest_EveryReferencedTextIsDefinedInEveryLocale()
@@ -173,7 +188,7 @@ public sealed class PluginManifestTests
         var packages = RepositoryFiles.ReadText("Directory.Packages.props");
 
         Assert.Equal(3, reference.Version?.Major);
-        var pin = "<PackageVersion Include=\"Hostpanel.Sdk\" Version=\"[3.10.0]\" />";
+        var pin = "<PackageVersion Include=\"Hostpanel.Sdk\" Version=\"[3.11.0]\" />";
         Assert.Contains(pin, packages, StringComparison.Ordinal);
     }
 }
