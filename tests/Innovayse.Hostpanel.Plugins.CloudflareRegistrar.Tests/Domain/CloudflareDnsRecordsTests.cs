@@ -26,13 +26,15 @@ public sealed class CloudflareDnsRecordsTests
         return new RegistrarDnsRecord(null, type, host, value, ttl, priority);
     }
 
-    /// <summary>Every type but the service record is supported.</summary>
+    /// <summary>Every type but the service record and the certificate authority record is supported.</summary>
     [Fact]
-    public void IsSupported_ServiceRecord_IsTheOnlyTypeWithoutSupport()
+    public void IsSupported_ServiceAndAuthorityRecords_AreTheOnlyTypesWithoutSupport()
     {
+        RegistrarDnsRecordType[] unsupported = [RegistrarDnsRecordType.Srv, RegistrarDnsRecordType.Caa];
+
         foreach (var type in Enum.GetValues<RegistrarDnsRecordType>())
         {
-            Assert.Equal(type != RegistrarDnsRecordType.Srv, CloudflareDnsRecords.IsSupported(type));
+            Assert.Equal(!unsupported.Contains(type), CloudflareDnsRecords.IsSupported(type));
         }
     }
 

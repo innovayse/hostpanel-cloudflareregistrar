@@ -166,8 +166,8 @@ is passed on.
 The host builds the `RegistrarConnection` from the saved settings by the `connectionRole` each setting declares in
 `plugin.json` (SDK 3.11.0), whatever the setting is called:
 
-- `api_username` (role `accountName`) sets the connection member `AccountName`: the identifier of the Cloudflare account (letters and digits,
-  at most 32 characters).
+- `api_username` (role `accountName`) sets the connection member `AccountName`: the identifier of the Cloudflare
+  account (letters and digits, at most 32 characters).
 - `api_key` (role `apiKey`) sets the connection member `ApiKey`: a Cloudflare API token. Stored encrypted.
 - `test_mode` (role `testMode`) sets the connection member `TestMode`: use the Registrar sandbox.
 
