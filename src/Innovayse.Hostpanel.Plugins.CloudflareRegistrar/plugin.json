@@ -2,7 +2,7 @@
   "manifestVersion": 2,
   "id": "cloudflareregistrar",
   "name": "Cloudflare Registrar",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "author": "Innovayse",
   "description": "Domain registrar through the Cloudflare Registrar API: availability, registration, transfer in, auto renewal, registration status and DNS records.",
   "type": "Registrar",
@@ -23,6 +23,7 @@
   "settings": [
     {
       "key": "api_username",
+      "connectionRole": "accountName",
       "label": "setting.accountId",
       "type": "text",
       "required": true,
@@ -31,6 +32,7 @@
     },
     {
       "key": "api_key",
+      "connectionRole": "apiKey",
       "label": "setting.apiToken",
       "type": "secret",
       "required": true,
@@ -38,6 +40,7 @@
     },
     {
       "key": "test_mode",
+      "connectionRole": "testMode",
       "label": "setting.testMode",
       "type": "boolean",
       "required": false,
