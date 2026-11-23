@@ -29,9 +29,9 @@ internal sealed class CloudflareSuggestionsOperations
     /// <param name="ct">Cancellation token.</param>
     /// <returns>
     /// At most the limit of names that can be registered, only in the extensions asked for when any were (Cloudflare is
-    /// asked for the limit and the extensions are applied to what it returns, so fewer names can come back); an empty list
-    /// when there are none; <c>NotSupported</c> in test mode, where the search is not available; other for a term that
-    /// is empty or too long, which is never sent; or a refusal.
+    /// asked for the limit and the extensions are applied to what it returns, so fewer names can come back); an empty
+    /// list when there are none; <c>NotSupported</c> in test mode, where the search is not available; other for a term
+    /// that is empty or too long, which is never sent; or a refusal.
     /// </returns>
     /// <exception cref="CloudflareUnavailableException">Cloudflare did not give a usable answer.</exception>
     public async Task<ValueResult<IReadOnlyList<RegistrarSuggestion>, RegistrarRefusalReason>> GetSuggestionsAsync(
