@@ -119,11 +119,13 @@ internal static class CloudflareRecordMapper
     /// <param name="operation">The name of the operation.</param>
     /// <param name="data">The members as Cloudflare wrote them.</param>
     /// <returns>The flags, the tag and the quoted value.</returns>
-    /// <exception cref="CloudflareUnavailableException">A CAA record lacks its flags, its tag or its value.</exception>
+    /// <exception cref="CloudflareUnavailableException">A CAA record lacks its flags, its tag or its value, or they are not a valid CAA record.</exception>
     private static string CaaText(string operation, CloudflareCaaDataWire? data)
     {
-        return data is { Flags: { } flags, Tag: { } tag, Value: { } value }
-            ? new CloudflareCaa(flags, tag.ToLowerInvariant(), value).ToText()
-            : throw CloudflareUnavailableException.Unexpected(operation, "a CAA record lacks its flags, tag or value");
+        var caa = data is { Flags: { } flags, Tag: { } tag, Value: { } value }
+            ? CloudflareCaa.TryParse(new CloudflareCaa(flags, tag.ToLowerInvariant(), value).ToText())
+            : null;
+        return caa?.ToText()
+            ?? throw CloudflareUnavailableException.Unexpected(operation, "a CAA record lacks its flags, tag or value");
     }
 }

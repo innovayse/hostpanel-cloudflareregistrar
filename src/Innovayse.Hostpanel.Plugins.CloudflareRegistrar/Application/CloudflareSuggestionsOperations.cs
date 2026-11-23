@@ -28,7 +28,8 @@ internal sealed class CloudflareSuggestionsOperations
     /// <param name="context">The account, the term, the extensions wanted and the most names wanted.</param>
     /// <param name="ct">Cancellation token.</param>
     /// <returns>
-    /// At most the limit of names that can be registered, only in the extensions asked for when any were; an empty list
+    /// At most the limit of names that can be registered, only in the extensions asked for when any were (Cloudflare is
+    /// asked for the limit and the extensions are applied to what it returns, so fewer names can come back); an empty list
     /// when there are none; <c>NotSupported</c> in test mode, where the search is not available; other for a term that
     /// is empty or too long, which is never sent; or a refusal.
     /// </returns>
@@ -48,7 +49,7 @@ internal sealed class CloudflareSuggestionsOperations
         }
 
         var term = context.Query.Trim();
-        if (term.Length is 0 or > CloudflareLimits.MaxNameLength || context.Limit < 1)
+        if (term.Length is 0 or > CloudflareLimits.MaxNameLength || context.Limit < CloudflareLimits.MinSuggestions)
         {
             return ValueResult<IReadOnlyList<RegistrarSuggestion>, RegistrarRefusalReason>.Refused(
                 RegistrarRefusalReason.Other);

@@ -269,17 +269,22 @@ public sealed class CloudflareRecordMapperTests
     }
 
     /// <summary>
-    /// A CAA record that Cloudflare returns without its data, or a value the plugin cannot write, is refused.
+    /// A CAA record that Cloudflare returns without its data or with data that is no CAA record, or a value the plugin
+    /// cannot write, is refused.
     /// </summary>
     [Fact]
     public void CaaRecord_WithoutDataOrWithAnUnreadableValue_Throws()
     {
         var noData = new CloudflareRecordWire("rec0001", "CAA", "example.com", "0 issue x", 1, null);
         var noTag = noData with { Data = new CloudflareCaaDataWire(0, null, "ca.example") };
+        var badFlags = noData with { Data = new CloudflareCaaDataWire(256, "issue", "ca.example") };
+        var badTag = noData with { Data = new CloudflareCaaDataWire(0, "is sue", "ca.example") };
         var record = new RegistrarDnsRecord(null, RegistrarDnsRecordType.Caa, "@", "not a record", 0, null);
 
         Assert.Throws<CloudflareUnavailableException>(() => CloudflareRecordMapper.FromWire("Test", Zone, noData));
         Assert.Throws<CloudflareUnavailableException>(() => CloudflareRecordMapper.FromWire("Test", Zone, noTag));
+        Assert.Throws<CloudflareUnavailableException>(() => CloudflareRecordMapper.FromWire("Test", Zone, badFlags));
+        Assert.Throws<CloudflareUnavailableException>(() => CloudflareRecordMapper.FromWire("Test", Zone, badTag));
         Assert.Throws<InvalidOperationException>(() => CloudflareRecordMapper.ToBody(Zone, record));
     }
 }

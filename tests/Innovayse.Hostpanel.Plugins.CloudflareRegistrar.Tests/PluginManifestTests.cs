@@ -97,7 +97,7 @@ public sealed class PluginManifestTests
     [Fact]
     public void Manifest_AsksForAHostThatKnowsTheNewCapabilities()
     {
-        Assert.Equal("0.8.0", Load().MinHostVersion);
+        Assert.Equal("0.9.0", Load().MinHostVersion);
     }
 
     /// <summary>The entry point names the plugin class.</summary>

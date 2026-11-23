@@ -31,7 +31,8 @@ All notable changes to this plugin are documented here. The format follows
 - An order that carries registry attributes, which the plugin cannot send because the documentation does not describe
   the values, is refused with `TldNotSupported` before anything is bought, on a registration and on a transfer. Nothing
   is dropped silently.
-- `minHostVersion` is now 0.8.0, because the plugin uses members that arrived with `Hostpanel.Sdk` 3.11.0.
+- `minHostVersion` is now 0.9.0, the first host whose capability table knows `registrarDomainList`,
+  `registrarDnssec` and `registrarSuggestions`.
 
 ### Notes
 

@@ -9,7 +9,9 @@ external plugin: a separate .NET class library that references only the publishe
 implements `IRegistrarOperationsPlugin`.
 
 - Plugin id: `cloudflareregistrar`, type `Registrar`, capabilities `registrarOperations`, `registrarDomainList`,
-  `registrarDnssec` and `registrarSuggestions`, manifest version 2. It needs Hostpanel 0.8.0 or later.
+  `registrarDnssec` and `registrarSuggestions`, manifest version 2. It needs Hostpanel 0.9.0 or later, the
+  first host that knows the three optional capabilities. That host recognises them but does not call the new
+  contracts yet.
 - SDK: `Hostpanel.Sdk` **3.11.0** from nuget.org, pinned in `Directory.Packages.props`. The manifest declares
   `"sdkVersion": "1.0"`, the plugin contract level the host accepts (exactly that value), which is not the package
   version.
@@ -28,7 +30,7 @@ first call and on every repeat. The calls are the ones of the
 |---|---|
 | Check availability | `POST /accounts/{account_id}/registrar/domain-check`. A name is available when the check says it is registrable at the standard tier. A name that is taken, or premium priced (which the API does not register), is not available, and the answer says why (`Registered` or `Premium`); for a premium name it also carries the price that the check gives, in the currency Cloudflare names. An extension the API does not sell is refused as `TldNotSupported`. |
 | List the domains | `GET /accounts/{account_id}/registrar/registrations` with `per_page=50` and the `cursor` of the page wanted. The cursor is the one Cloudflare gives in `result_info.cursor`, passed to the host as it is and sent back unchanged; an empty one ends the list. A cursor that is empty or longer than 256 characters is refused as `Other` and never sent. Each registration is read with the same rules as a single one, so the name is the reference. |
-| Domain suggestions | `GET /accounts/{account_id}/registrar/domain-search` with `q` and `limit`. Only names that Cloudflare says are registrable at the standard tier are offered, and only in the extensions the host asked for when it named any. The search answers from cached data, so the registration runs its own check. In test mode it is `NotSupported` and nothing is sent. |
+| Domain suggestions | `GET /accounts/{account_id}/registrar/domain-search` with `q` and `limit`. Only names that Cloudflare says are registrable at the standard tier are offered, and only in the extensions the host asked for (applied to the names Cloudflare returns for the limit, so fewer can come back) when it named any. The search answers from cached data, so the registration runs its own check. In test mode it is `NotSupported` and nothing is sent. |
 | DNSSEC | `GET` and `PATCH /zones/{zone_id}/dnssec`. See below. |
 | Register | Reads `GET /accounts/{account_id}/registrar/registrations/{domain}` first: a domain the account holds is `AlreadyApplied` with its reference and nothing is bought. A domain that is not shown yet is looked up in `GET /accounts/{account_id}/registrar/registrations/{domain}/registration-status`: a workflow that is still going is `AlreadyApplied` too and keeps the host polling. Then the domain check, then `GET /accounts/{account_id}/registrar/extensions/{extension}` (see below), then `POST /accounts/{account_id}/registrar/registrations` with `Prefer: respond-async`. A workflow that finished is answered with its expiry; one that is still running keeps the host polling. |
 | Transfer in | Reads the registration first, then `GET /accounts/{account_id}/registrar/registrations/{domain}/transfer-in-status` for a transfer that is still going, then asks `POST /accounts/{account_id}/registrar/domain-transfer-check`, which only reads, and starts `POST /accounts/{account_id}/registrar/registrations/{domain}/transfer-in` with `Prefer: respond-async` only when the check allows it. The answer keeps the host polling. A name below `.uk` has no authorization code: none is needed and none is sent. |
