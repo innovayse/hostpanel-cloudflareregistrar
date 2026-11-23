@@ -72,11 +72,32 @@ public sealed class PluginManifestTests
         var manifest = Load();
         var plugin = typeof(CloudflareRegistrarPlugin);
 
-        Assert.Equal(new[] { PluginCapabilities.RegistrarOperations }, manifest.Capabilities.ToArray());
+        Assert.Equal(
+            new[]
+            {
+                PluginCapabilities.RegistrarOperations,
+                PluginCapabilities.RegistrarDomainList,
+                PluginCapabilities.RegistrarDnssec,
+                PluginCapabilities.RegistrarSuggestions,
+            },
+            manifest.Capabilities.ToArray());
         Assert.True(typeof(IRegistrarOperationsPlugin).IsAssignableFrom(plugin));
+        Assert.True(typeof(IRegistrarDomainListPlugin).IsAssignableFrom(plugin));
+        Assert.True(typeof(IRegistrarDnssecPlugin).IsAssignableFrom(plugin));
+        Assert.True(typeof(IRegistrarSuggestionsPlugin).IsAssignableFrom(plugin));
         Assert.False(typeof(IRegistrarEmailForwardingPlugin).IsAssignableFrom(plugin));
         Assert.False(typeof(IRegistrarDnsManagementPlugin).IsAssignableFrom(plugin));
         Assert.False(typeof(IRegistrarWhoisPlugin).IsAssignableFrom(plugin));
+        Assert.False(typeof(IRegistrarChildNameserversPlugin).IsAssignableFrom(plugin));
+        Assert.False(typeof(IRegistrarRestorePlugin).IsAssignableFrom(plugin));
+        Assert.False(typeof(IRegistrarBalancePlugin).IsAssignableFrom(plugin));
+    }
+
+    /// <summary>The manifest asks for the first host that knows the capabilities it lists.</summary>
+    [Fact]
+    public void Manifest_AsksForAHostThatKnowsTheNewCapabilities()
+    {
+        Assert.Equal("0.9.0", Load().MinHostVersion);
     }
 
     /// <summary>The entry point names the plugin class.</summary>

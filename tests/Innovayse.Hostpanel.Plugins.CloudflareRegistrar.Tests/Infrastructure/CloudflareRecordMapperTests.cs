@@ -2,6 +2,7 @@ using Hostpanel.Sdk.Plugins.Enums;
 using Hostpanel.Sdk.Plugins.Registrar;
 using Innovayse.Hostpanel.Plugins.CloudflareRegistrar.Domain;
 using Innovayse.Hostpanel.Plugins.CloudflareRegistrar.Domain.Enums;
+using Innovayse.Hostpanel.Plugins.CloudflareRegistrar.Infrastructure;
 using Innovayse.Hostpanel.Plugins.CloudflareRegistrar.Infrastructure.Mapping;
 using Innovayse.Hostpanel.Plugins.CloudflareRegistrar.Infrastructure.Wire;
 
@@ -106,7 +107,6 @@ public sealed class CloudflareRecordMapperTests
     /// <summary>A record of a type the plugin does not represent is left out, not an error.</summary>
     /// <param name="type">The type word.</param>
     [Theory]
-    [InlineData("CAA")]
     [InlineData("SRV")]
     [InlineData("HTTPS")]
     [InlineData("a")]
@@ -182,5 +182,109 @@ public sealed class CloudflareRecordMapperTests
         var body = CloudflareRecordMapper.ToBody(Zone, record);
 
         Assert.Equal("\"v=spf1 \\\"x\\\" -all\"", body.Content);
+    }
+
+    /// <summary>The proxy flag and the comment of a record Cloudflare returned are kept.</summary>
+    [Fact]
+    public void FromWire_ProxyFlagAndComment_AreKept()
+    {
+        var wire = Wire("A") with { Proxied = true, Comment = "edge" };
+
+        var record = CloudflareRecordMapper.FromWire("Test", Zone, wire);
+
+        Assert.True(record?.Proxied);
+        Assert.Equal("edge", record?.Comment);
+    }
+
+    /// <summary>The proxy flag is written for a type that can be proxied and left out for any other.</summary>
+    [Fact]
+    public void ToBody_ProxyFlag_IsWrittenOnlyForAProxyableType()
+    {
+        var address = new RegistrarDnsRecord(null, RegistrarDnsRecordType.A, "www", "192.0.2.1", 0, null)
+        {
+            Proxied = true,
+        };
+        var text = new RegistrarDnsRecord(null, RegistrarDnsRecordType.Txt, "www", "hello", 300, null)
+        {
+            Proxied = false,
+        };
+
+        Assert.True(CloudflareRecordMapper.ToBody(Zone, address).Proxied);
+        Assert.Null(CloudflareRecordMapper.ToBody(Zone, text).Proxied);
+    }
+
+    /// <summary>
+    /// A flag and a comment the host did not state are left out of the body, so they are never touched.
+    /// </summary>
+    [Fact]
+    public void ToBody_NothingStated_LeavesTheFlagAndTheCommentOut()
+    {
+        var record = new RegistrarDnsRecord(null, RegistrarDnsRecordType.A, "www", "192.0.2.1", 300, null);
+
+        var json = CloudflareJson.Write(CloudflareRecordMapper.ToBody(Zone, record));
+
+        Assert.DoesNotContain("proxied", json, StringComparison.Ordinal);
+        Assert.DoesNotContain("comment", json, StringComparison.Ordinal);
+        Assert.DoesNotContain("data", json, StringComparison.Ordinal);
+    }
+
+    /// <summary>The comment the host states is written.</summary>
+    [Fact]
+    public void ToBody_Comment_IsWritten()
+    {
+        var record = new RegistrarDnsRecord(null, RegistrarDnsRecordType.A, "www", "192.0.2.1", 300, null)
+        {
+            Comment = "edge",
+        };
+
+        Assert.Equal("edge", CloudflareRecordMapper.ToBody(Zone, record).Comment);
+    }
+
+    /// <summary>A CAA record is written as its data and without a content, and read back from its data.</summary>
+    [Fact]
+    public void CaaRecord_IsWrittenAsDataAndReadBackAsText()
+    {
+        var record = new RegistrarDnsRecord(null, RegistrarDnsRecordType.Caa, "@", "0 issue \"ca.example\"", 0, null);
+
+        var body = CloudflareRecordMapper.ToBody(Zone, record);
+
+        Assert.Equal("CAA", body.Type);
+        Assert.Null(body.Content);
+        Assert.Equal(new CloudflareCaaDataWire(0, "issue", "ca.example"), body.Data);
+        Assert.DoesNotContain("\"content\"", CloudflareJson.Write(body), StringComparison.Ordinal);
+
+        var wire = new CloudflareRecordWire(
+            "rec0001",
+            "CAA",
+            "example.com",
+            "0 issue \"ignored\"",
+            1,
+            null,
+            false,
+            null,
+            new CloudflareCaaDataWire(0, "ISSUE", "ca.example"));
+        var read = CloudflareRecordMapper.FromWire("Test", Zone, wire);
+        Assert.Equal("0 issue \"ca.example\"", read?.Value);
+        Assert.Equal("@", read?.Host);
+    }
+
+    /// <summary>
+    /// A CAA record that Cloudflare returns without its data or with data that is no CAA record, or a value the plugin
+    /// cannot write, is refused.
+    /// </summary>
+    [Fact]
+    public void CaaRecord_WithoutDataOrWithAnUnreadableValue_Throws()
+    {
+        var noData = new CloudflareRecordWire("rec0001", "CAA", "example.com", "0 issue x", 1, null);
+        var noTag = noData with { Data = new CloudflareCaaDataWire(0, null, "ca.example") };
+        var badFlags = noData with { Data = new CloudflareCaaDataWire(256, "issue", "ca.example") };
+        var badTag = noData with { Data = new CloudflareCaaDataWire(0, "is sue", "ca.example") };
+        var record = new RegistrarDnsRecord(null, RegistrarDnsRecordType.Caa, "@", "not a record", 0, null);
+
+        Assert.Throws<CloudflareUnavailableException>(() => CloudflareRecordMapper.FromWire("Test", Zone, noData));
+        Assert.Throws<CloudflareUnavailableException>(() => CloudflareRecordMapper.FromWire("Test", Zone, noTag));
+        Assert.Throws<CloudflareUnavailableException>(() => CloudflareRecordMapper.FromWire("Test", Zone, badFlags));
+        Assert.Throws<CloudflareUnavailableException>(() => CloudflareRecordMapper.FromWire("Test", Zone, badTag));
+        Assert.Throws<InvalidOperationException>(() => CloudflareRecordMapper.ToBody(Zone, record));
     }
 }

@@ -41,11 +41,20 @@ internal static class CloudflareOperations
     /// <summary>Lists the registrations of the account.</summary>
     public const string ListRegistrations = "ListRegistrations";
 
+    /// <summary>Searches for domain names that match a term.</summary>
+    public const string SearchDomains = "SearchDomains";
+
     /// <summary>Finds the zone of a domain.</summary>
     public const string GetZone = "GetZone";
 
     /// <summary>Reads the records of a zone.</summary>
     public const string GetRecords = "GetRecords";
+
+    /// <summary>Reads the DNSSEC of a zone.</summary>
+    public const string GetDnssec = "GetDnssec";
+
+    /// <summary>Switches the DNSSEC of a zone off.</summary>
+    public const string DisableDnssec = "DisableDnssec";
 
     /// <summary>Adds a record to a zone.</summary>
     public const string AddRecord = "AddRecord";

@@ -181,4 +181,38 @@ public sealed class CloudflareRegistrarContractTests
         Assert.NotEmpty(records.Value ?? []);
         Assert.NotNull(availability.Value);
     }
+
+    /// <summary>The DNSSEC switch off is repeated and changes the zone once.</summary>
+    [Fact]
+    public async Task SetDnssecAsync_Repeated_SwitchesOffOnce()
+    {
+        var harness = new CloudflareHarness();
+        harness.Hold(Name);
+        harness.Server.AddZone(Name);
+        harness.Server.DnssecOf(Name).Status = "active";
+        var context = new RegistrarDnssecContext(CloudflareHarness.Connection(), CloudflareHarness.DomainOf(Name), []);
+
+        var first = await RegistrarContract.AssertSetDnssecIsIdempotentAsync(harness.Plugin, context);
+
+        Assert.Equal(PanelOperationOutcome.Succeeded, first.Outcome);
+        Assert.Equal("disabled", harness.Server.DnssecOf(Name).Status);
+        Assert.Single(harness.Server.Changes);
+    }
+
+    /// <summary>
+    /// The optional reads the plugin implements answer values: the DNSSEC, the list and the suggestions.
+    /// </summary>
+    [Fact]
+    public async Task TheOptionalReads_OfAHeldDomain_AnswerValues()
+    {
+        var harness = new CloudflareHarness();
+        harness.Hold(Name);
+        harness.Server.AddZone(Name);
+
+        await RegistrarContract.AssertOptionalReadsAnswerValuesAsync(
+            harness.Plugin,
+            CloudflareHarness.ContextOf(Name));
+
+        Assert.Empty(harness.Server.Changes);
+    }
 }

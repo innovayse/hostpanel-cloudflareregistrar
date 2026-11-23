@@ -46,6 +46,22 @@ public sealed class CloudflareOutcomesTests
     }
 
     /// <summary>
+    /// A taken name is registered and a premium name is premium; no other reason is answered as a value.
+    /// </summary>
+    [Fact]
+    public void AvailabilityReasonOf_ReasonsAnsweredAsValues_AreRegisteredAndPremium()
+    {
+        Assert.Equal(
+            RegistrarAvailabilityReason.Registered,
+            CloudflareOutcomes.AvailabilityReasonOf(CloudflareUnavailableReason.DomainUnavailable));
+        Assert.Equal(
+            RegistrarAvailabilityReason.Premium,
+            CloudflareOutcomes.AvailabilityReasonOf(CloudflareUnavailableReason.DomainPremium));
+        Assert.Throws<ArgumentOutOfRangeException>(
+            () => CloudflareOutcomes.AvailabilityReasonOf(CloudflareUnavailableReason.ExtensionNotSupported));
+    }
+
+    /// <summary>
     /// Every reason of a transfer check is sorted: the code first, then the extension, then everything else is a
     /// transfer that is not allowed. A single reason of each kind decides.
     /// </summary>

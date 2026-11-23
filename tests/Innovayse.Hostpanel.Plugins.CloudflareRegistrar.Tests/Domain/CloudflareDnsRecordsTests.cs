@@ -26,15 +26,13 @@ public sealed class CloudflareDnsRecordsTests
         return new RegistrarDnsRecord(null, type, host, value, ttl, priority);
     }
 
-    /// <summary>Every type but the service record and the certificate authority record is supported.</summary>
+    /// <summary>Every type but the service record is supported.</summary>
     [Fact]
-    public void IsSupported_ServiceAndAuthorityRecords_AreTheOnlyTypesWithoutSupport()
+    public void IsSupported_ServiceRecord_IsTheOnlyTypeWithoutSupport()
     {
-        RegistrarDnsRecordType[] unsupported = [RegistrarDnsRecordType.Srv, RegistrarDnsRecordType.Caa];
-
         foreach (var type in Enum.GetValues<RegistrarDnsRecordType>())
         {
-            Assert.Equal(!unsupported.Contains(type), CloudflareDnsRecords.IsSupported(type));
+            Assert.Equal(type != RegistrarDnsRecordType.Srv, CloudflareDnsRecords.IsSupported(type));
         }
     }
 
@@ -131,5 +129,86 @@ public sealed class CloudflareDnsRecordsTests
         var record = Record(RegistrarDnsRecordType.A, "www", "192.0.2.1", ttl);
 
         Assert.Equal(expected, CloudflareDnsRecords.IsAcceptable(record));
+    }
+
+    /// <summary>Only the records that resolve a name to an address can be proxied.</summary>
+    [Fact]
+    public void IsProxyable_Types_AreAddressAndAliasRecords()
+    {
+        foreach (var type in Enum.GetValues<RegistrarDnsRecordType>())
+        {
+            var expected = type is RegistrarDnsRecordType.A or RegistrarDnsRecordType.Aaaa
+                or RegistrarDnsRecordType.Cname;
+            Assert.Equal(expected, CloudflareDnsRecords.IsProxyable(type));
+        }
+    }
+
+    /// <summary>A proxied record must be of a proxyable type and have the automatic time to live.</summary>
+    [Fact]
+    public void IsAcceptable_ProxiedRecord_NeedsAProxyableTypeAndTheAutomaticTtl()
+    {
+        var address = Record(RegistrarDnsRecordType.A, "www", "192.0.2.1", 0) with { Proxied = true };
+
+        Assert.True(CloudflareDnsRecords.IsAcceptable(address));
+        Assert.False(CloudflareDnsRecords.IsAcceptable(address with { Ttl = 300 }));
+        Assert.False(CloudflareDnsRecords.IsAcceptable(Record(RegistrarDnsRecordType.Txt, "www", "x", 0) with
+        {
+            Proxied = true,
+        }));
+        Assert.True(CloudflareDnsRecords.IsAcceptable(address with { Proxied = false, Ttl = 300 }));
+        Assert.True(CloudflareDnsRecords.IsAcceptable(
+            Record(RegistrarDnsRecordType.Txt, "www", "x", 300) with { Proxied = false }));
+    }
+
+    /// <summary>A CAA record is supported and must hold flags, a tag and a value.</summary>
+    [Fact]
+    public void IsAcceptable_CaaRecord_NeedsReadableFlagsTagAndValue()
+    {
+        Assert.True(CloudflareDnsRecords.IsAcceptable(
+            Record(RegistrarDnsRecordType.Caa, "@", "0 issue \"ca.example\"")));
+        Assert.False(CloudflareDnsRecords.IsAcceptable(Record(RegistrarDnsRecordType.Caa, "@", "ca.example")));
+        Assert.False(CloudflareDnsRecords.IsFindable(Record(RegistrarDnsRecordType.Caa, "@", "ca.example")));
+    }
+
+    /// <summary>
+    /// Two CAA records are the same when flags, tag and value agree, whatever the writing of the text.
+    /// </summary>
+    [Fact]
+    public void Same_CaaRecords_CompareTheirContent()
+    {
+        var first = Record(RegistrarDnsRecordType.Caa, "@", "0 issue \"ca.example\"");
+
+        Assert.True(CloudflareDnsRecords.Same(first, Record(RegistrarDnsRecordType.Caa, "@", "0  ISSUE ca.example")));
+        var other = Record(RegistrarDnsRecordType.Caa, "@", "0 issue \"other.example\"");
+        Assert.False(CloudflareDnsRecords.Same(first, other));
+        var flagged = Record(RegistrarDnsRecordType.Caa, "@", "128 issue \"ca.example\"");
+        Assert.False(CloudflareDnsRecords.Same(first, flagged));
+        Assert.False(CloudflareDnsRecords.Same(first, Record(RegistrarDnsRecordType.Caa, "@", "not a record")));
+    }
+
+    /// <summary>A record is satisfied only on the proxy flag and the comment the host stated.</summary>
+    [Fact]
+    public void Satisfies_ProxyFlagAndComment_AreComparedOnlyWhenStated()
+    {
+        var held = Record(RegistrarDnsRecordType.A, "www", "192.0.2.1", 0) with { Proxied = true, Comment = "edge" };
+        var wanted = Record(RegistrarDnsRecordType.A, "www", "192.0.2.1", 0);
+
+        Assert.True(CloudflareDnsRecords.Satisfies(held, wanted));
+        Assert.True(CloudflareDnsRecords.Satisfies(held, wanted with { Proxied = true, Comment = "edge" }));
+        Assert.False(CloudflareDnsRecords.Satisfies(held, wanted with { Proxied = false }));
+        Assert.False(CloudflareDnsRecords.Satisfies(held, wanted with { Comment = "other" }));
+        Assert.False(CloudflareDnsRecords.Satisfies(held, wanted with { Comment = string.Empty }));
+    }
+
+    /// <summary>
+    /// A comment Cloudflare holds as none agrees with an empty one, and the flag of a type that has none is ignored.
+    /// </summary>
+    [Fact]
+    public void Satisfies_NoCommentAndAnUnproxyableType_AgreeWithWhatIsStated()
+    {
+        var held = Record(RegistrarDnsRecordType.Txt, "note", "hello", 0);
+
+        Assert.True(CloudflareDnsRecords.Satisfies(held, held with { Comment = string.Empty }));
+        Assert.True(CloudflareDnsRecords.Satisfies(held, held with { Proxied = false }));
     }
 }

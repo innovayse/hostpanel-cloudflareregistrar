@@ -21,6 +21,9 @@ internal static class CloudflarePaths
     /// <summary>The segment of the domain check.</summary>
     private const string DomainCheck = "domain-check";
 
+    /// <summary>The segment of the domain search.</summary>
+    private const string DomainSearch = "domain-search";
+
     /// <summary>The segment of the transfer eligibility check.</summary>
     private const string TransferCheck = "domain-transfer-check";
 
@@ -44,6 +47,9 @@ internal static class CloudflarePaths
 
     /// <summary>The segment that holds the DNS records of a zone.</summary>
     private const string DnsRecords = "dns_records";
+
+    /// <summary>The segment of the DNSSEC of a zone.</summary>
+    private const string Dnssec = "dnssec";
 
     /// <summary>Gets the path of the registrations of an account.</summary>
     /// <param name="connection">The checked account, which names the environment.</param>
@@ -109,6 +115,14 @@ internal static class CloudflarePaths
         return $"{Product(connection)}/{DomainCheck}";
     }
 
+    /// <summary>Gets the path of the domain search.</summary>
+    /// <param name="connection">The checked account.</param>
+    /// <returns>The path.</returns>
+    public static string Search(CloudflareConnection connection)
+    {
+        return $"{Product(connection)}/{DomainSearch}";
+    }
+
     /// <summary>Gets the path of the transfer eligibility check.</summary>
     /// <param name="connection">The checked account.</param>
     /// <returns>The path.</returns>
@@ -130,6 +144,14 @@ internal static class CloudflarePaths
     public static string Records(CloudflareZone zone)
     {
         return $"{Zones}/{zone.Id}/{DnsRecords}";
+    }
+
+    /// <summary>Gets the path of the DNSSEC of a zone.</summary>
+    /// <param name="zone">The zone, whose identifier is a checked value.</param>
+    /// <returns>The path.</returns>
+    public static string ZoneDnssec(CloudflareZone zone)
+    {
+        return $"{Zones}/{zone.Id}/{Dnssec}";
     }
 
     /// <summary>Gets the path of one record of a zone.</summary>

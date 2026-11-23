@@ -13,9 +13,11 @@ namespace Innovayse.Hostpanel.Plugins.CloudflareRegistrar.Application;
 
 /// <summary>
 /// The Cloudflare Registrar plugin: the entry point named in <c>plugin.json</c>. It implements the domain operations of
-/// <see cref="IRegistrarOperationsPlugin"/> and, for the Integrations page, <see cref="IPluginStatus"/>, and hands each
-/// one to the class that owns it. It is the one place that composes the Infrastructure client, since the host builds
-/// the plugin from its configuration and the transport it passes in.
+/// <see cref="IRegistrarOperationsPlugin"/>, the three optional ones Cloudflare has a call for
+/// (<see cref="IRegistrarDomainListPlugin"/>, <see cref="IRegistrarDnssecPlugin"/> and
+/// <see cref="IRegistrarSuggestionsPlugin"/>) and, for the Integrations page, <see cref="IPluginStatus"/>, and hands
+/// each one to the class that owns it. It is the one place that composes the Infrastructure client, since the host
+/// builds the plugin from its configuration and the transport it passes in.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -27,12 +29,18 @@ namespace Innovayse.Hostpanel.Plugins.CloudflareRegistrar.Application;
 /// <para>
 /// Cloudflare's Registrar API reads registrations, checks and registers names, starts a transfer in and switches the
 /// automatic renewal. It has no renewal, no authorization code, no contact, name server, lock or privacy change, and no
-/// price list; those answer not supported, after a read that tells a domain the account does not hold. The optional
-/// interfaces for e-mail forwarding, the DNS management switch and the WHOIS lookup are not implemented, and the
-/// manifest does not declare their capabilities.
+/// price list; those answer not supported, after a read that tells a domain the account does not hold. Its list of
+/// registrations, its domain search and the DNSSEC of a zone are the three optional operations. The optional
+/// interfaces for e-mail forwarding, the DNS management switch, the WHOIS lookup, child name servers, restore and the
+/// balance are not implemented, and the manifest does not declare their capabilities.
 /// </para>
 /// </remarks>
-public sealed class CloudflareRegistrarPlugin : RegistrarProviderBase, IRegistrarOperationsPlugin, IPluginStatus
+public sealed class CloudflareRegistrarPlugin : RegistrarProviderBase,
+    IRegistrarOperationsPlugin,
+    IRegistrarDomainListPlugin,
+    IRegistrarDnssecPlugin,
+    IRegistrarSuggestionsPlugin,
+    IPluginStatus
 {
     /// <summary>The plugin id as declared in plugin.json.</summary>
     public const string PluginId = "cloudflareregistrar";
@@ -48,6 +56,15 @@ public sealed class CloudflareRegistrarPlugin : RegistrarProviderBase, IRegistra
 
     /// <summary>The operation about the account.</summary>
     private readonly CloudflareAccountOperations _account;
+
+    /// <summary>The list of the registrations of the account.</summary>
+    private readonly CloudflareDomainListOperations _domainList;
+
+    /// <summary>The DNSSEC operations.</summary>
+    private readonly CloudflareDnssecOperations _dnssec;
+
+    /// <summary>The domain name suggestions.</summary>
+    private readonly CloudflareSuggestionsOperations _suggestions;
 
     /// <summary>The operations on a domain that Cloudflare has no call for.</summary>
     private readonly CloudflareUnsupportedOperations _unsupported;
@@ -84,6 +101,9 @@ public sealed class CloudflareRegistrarPlugin : RegistrarProviderBase, IRegistra
         _settings = new CloudflareSettingsOperations(api, loader);
         _dns = new CloudflareDnsOperations(api, loader);
         _account = new CloudflareAccountOperations(api, logger);
+        _domainList = new CloudflareDomainListOperations(api);
+        _dnssec = new CloudflareDnssecOperations(api, loader);
+        _suggestions = new CloudflareSuggestionsOperations(api);
         _unsupported = new CloudflareUnsupportedOperations(loader);
     }
 
@@ -283,6 +303,46 @@ public sealed class CloudflareRegistrarPlugin : RegistrarProviderBase, IRegistra
         CancellationToken ct)
     {
         return _account.TestConnectionAsync(context, ct);
+    }
+
+    /// <inheritdoc/>
+    public Task<ValueResult<RegistrarDomainPage, RegistrarRefusalReason>> ListDomainsAsync(
+        RegistrarDomainListContext context,
+        CancellationToken ct)
+    {
+        return _domainList.ListDomainsAsync(context, ct);
+    }
+
+    /// <inheritdoc/>
+    /// <remarks>
+    /// Cloudflare generates the signing key and publishes the delegation signer record itself, so the read answers that
+    /// record and the change only switches DNSSEC off; see <see cref="CloudflareDnssecOperations"/>.
+    /// </remarks>
+    public Task<ValueResult<IReadOnlyList<RegistrarDsRecord>, RegistrarRefusalReason>> GetDnssecAsync(
+        RegistrarDomainContext context,
+        CancellationToken ct)
+    {
+        return _dnssec.GetDnssecAsync(context, ct);
+    }
+
+    /// <inheritdoc/>
+    /// <remarks>
+    /// An empty list switches DNSSEC off. The record Cloudflare publishes now is answered as applied, and any other
+    /// list is not supported, because the host cannot choose the records of a zone Cloudflare signs.
+    /// </remarks>
+    public Task<OperationResult<RegistrarRefusalReason>> SetDnssecAsync(
+        RegistrarDnssecContext context,
+        CancellationToken ct)
+    {
+        return _dnssec.SetDnssecAsync(context, ct);
+    }
+
+    /// <inheritdoc/>
+    public Task<ValueResult<IReadOnlyList<RegistrarSuggestion>, RegistrarRefusalReason>> GetSuggestionsAsync(
+        RegistrarSuggestionsContext context,
+        CancellationToken ct)
+    {
+        return _suggestions.GetSuggestionsAsync(context, ct);
     }
 
     /// <inheritdoc/>

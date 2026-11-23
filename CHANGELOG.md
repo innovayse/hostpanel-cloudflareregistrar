@@ -6,6 +6,40 @@ All notable changes to this plugin are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-11-21
+
+### Added
+
+- The plugin lists the domains the account holds (`IRegistrarDomainListPlugin`, capability `registrarDomainList`), one
+  page of Cloudflare's cursor paging per call, so the host can import them. The connection test still reads only the
+  envelope of the first page, so one registration with a status the documentation does not list cannot fail a valid
+  token.
+- The plugin suggests domain names (`IRegistrarSuggestionsPlugin`, capability `registrarSuggestions`) from the search of
+  the Registrar API. Only names that can be registered at the standard tier are offered. It is not offered in test
+  mode.
+- The plugin reads the DNSSEC of a zone and switches it off (`IRegistrarDnssecPlugin`, capability `registrarDnssec`).
+  Cloudflare makes the signing key and publishes the delegation signer record itself, so switching DNSSEC on, or
+  setting a record the host made, is not supported. The plugin reads the record Cloudflare publishes and answers an
+  empty list by switching DNSSEC off.
+- The availability check says why a name is not available (registered or premium) and gives the price of a premium name
+  when Cloudflare returns it.
+- DNS records carry the proxy flag and the comment in both directions, and CAA records are supported. A proxied record
+  must be an A, AAAA or CNAME record with the automatic time to live, and is refused before anything is sent otherwise.
+
+### Changed
+
+- An order that carries registry attributes, which the plugin cannot send because the documentation does not describe
+  the values, is refused with `TldNotSupported` before anything is bought, on a registration and on a transfer. Nothing
+  is dropped silently.
+- `minHostVersion` is now 0.9.0, the first host whose capability table knows `registrarDomainList`,
+  `registrarDnssec` and `registrarSuggestions`.
+
+### Notes
+
+- The administrative, technical and billing contacts, the term of a transfer and the acceptance of the terms are not
+  sent, because the Registrar API has no member for them. The README says so and tests pin it.
+- Child name servers, restoring a domain and a balance are not offered: the Registrar API has no call for them.
+
 ## [1.2.0] - 2026-11-21
 
 ### Changed

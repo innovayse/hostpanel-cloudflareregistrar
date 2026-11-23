@@ -42,8 +42,17 @@ internal static class CloudflareLimits
     /// <summary>The most pages of records the plugin reads for one call; a longer zone is not read.</summary>
     public const int MaxRecordPages = 100;
 
+    /// <summary>The fewest names a search for suggestions may ask for.</summary>
+    public const int MinSuggestions = 1;
+
     /// <summary>The number of registrations the plugin asks for on the one page the connection test reads.</summary>
     public const int ProbePageSize = 1;
+
+    /// <summary>The number of registrations the plugin asks for on each page of the list the host imports.</summary>
+    public const int ListPageSize = 50;
+
+    /// <summary>The longest cursor of the list of registrations, in characters; the API documents 256.</summary>
+    public const int MaxCursorLength = 256;
 
     /// <summary>The most bytes of one answer the plugin reads; a longer answer is not Cloudflare's.</summary>
     public const int MaxResponseBytes = 4 * 1024 * 1024;

@@ -34,9 +34,11 @@ host creates the plugin and the plugin has to compose itself. `Architecture/Laye
 ## The manifest (`plugin.json`)
 
 - `id` is the plugin id: lower case, digits and single hyphens, never changed after release.
-- `author` is `Innovayse`. `type` is `Registrar`. `capabilities` lists `registrarOperations` and nothing else:
-  Cloudflare has no e-mail forwarding, no DNS management switch and no WHOIS lookup for a registration, so the optional
-  interfaces are not implemented and the plugin never answers an operation it cannot do.
+- `author` is `Innovayse`. `type` is `Registrar`. `capabilities` lists `registrarOperations` and the three optional
+  ones Cloudflare has a call for: `registrarDomainList`, `registrarDnssec` and `registrarSuggestions`. Cloudflare has no
+  e-mail forwarding, no DNS management switch, no WHOIS lookup, no child name servers, no restore and no balance, so
+  those optional interfaces are not implemented and the plugin never answers an operation it cannot do.
+- `minHostVersion` is the first host that knows every capability the manifest lists.
 - `entryPoint` is the full name of the plugin class and must be updated if the class moves.
 - `version` equals `<Version>` in the project file and the release tag, without the `v`.
 - `settings` hold the account identifier, the API token and the test mode switch; the host maps them to the

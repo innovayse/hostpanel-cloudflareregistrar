@@ -61,7 +61,7 @@ public sealed class CloudflareDnsTests
         harness.Server.AddRecord(Name, "A", "@", "192.0.2.1", 300);
         harness.Server.AddRecord(Name, "TXT", "_dmarc", "\"v=DMARC1\"", 1);
         harness.Server.AddRecord(Name, "MX", "@", "mail.example.net", 600, 10);
-        harness.Server.AddRecord(Name, "CAA", "@", "0 issue \"x\"", 1);
+        harness.Server.AddRecord(Name, "SRV", "_sip._tcp", "0 5 5060 sip.example.net", 1);
 
         var result = await harness.Plugin.GetDnsRecordsAsync(CloudflareHarness.ContextOf(Name), CancellationToken.None);
 
@@ -69,11 +69,30 @@ public sealed class CloudflareDnsTests
         Assert.Equal(
             new[]
             {
-                new RegistrarDnsRecord("rec0001", RegistrarDnsRecordType.A, "@", "192.0.2.1", 300, null),
-                new RegistrarDnsRecord("rec0002", RegistrarDnsRecordType.Txt, "_dmarc", "v=DMARC1", 0, null),
-                new RegistrarDnsRecord("rec0003", RegistrarDnsRecordType.Mx, "@", "mail.example.net", 600, 10),
+                Held("rec0001", RegistrarDnsRecordType.A, "@", "192.0.2.1", 300, null),
+                Held("rec0002", RegistrarDnsRecordType.Txt, "_dmarc", "v=DMARC1", 0, null),
+                Held("rec0003", RegistrarDnsRecordType.Mx, "@", "mail.example.net", 600, 10),
             },
             result.Value);
+    }
+
+    /// <summary>Builds a record as the plugin reads it from the fake, which always says the proxy flag.</summary>
+    /// <param name="id">The identifier Cloudflare gave the record.</param>
+    /// <param name="type">The type.</param>
+    /// <param name="host">The record name relative to the zone.</param>
+    /// <param name="value">The value.</param>
+    /// <param name="ttl">The time to live.</param>
+    /// <param name="priority">The priority, or null.</param>
+    /// <returns>The record, not proxied.</returns>
+    private static RegistrarDnsRecord Held(
+        string id,
+        RegistrarDnsRecordType type,
+        string host,
+        string value,
+        int ttl,
+        int? priority)
+    {
+        return new RegistrarDnsRecord(id, type, host, value, ttl, priority) { Proxied = false };
     }
 
     /// <summary>A zone longer than one page is read whole, page by page.</summary>
@@ -391,7 +410,7 @@ public sealed class CloudflareDnsTests
     public async Task DnsChanges_RecordOfAnotherType_IsLeftAlone()
     {
         var harness = WithZone();
-        harness.Server.AddRecord(Name, "CAA", "@", "0 issue \"x\"", 1);
+        harness.Server.AddRecord(Name, "SRV", "_sip._tcp", "0 5 5060 sip.example.net", 1);
         harness.Server.AddRecord(Name, "A", "@", "192.0.2.1", 300);
 
         await harness.Plugin.DeleteDnsRecordAsync(
@@ -401,7 +420,7 @@ public sealed class CloudflareDnsTests
                 Record(RegistrarDnsRecordType.A, "@", "192.0.2.1")),
             CancellationToken.None);
 
-        Assert.Equal("CAA", Assert.Single(harness.Server.ZoneOf(Name)).Type);
+        Assert.Equal("SRV", Assert.Single(harness.Server.ZoneOf(Name)).Type);
     }
 
     /// <summary>A delete or a change whose answer is lost has been made; the repeat finds it done.</summary>
@@ -437,5 +456,150 @@ public sealed class CloudflareDnsTests
             CancellationToken.None);
 
         Assert.Equal(RegistrarRefusalReason.AccessDenied, list.Reason);
+    }
+
+    /// <summary>A record added with the proxy flag and a comment keeps both, and the repeat changes nothing.</summary>
+    [Fact]
+    public async Task AddDnsRecordAsync_WithProxyFlagAndComment_KeepsBothAndTheRepeatChangesNothing()
+    {
+        var harness = WithZone();
+        var wanted = Record(RegistrarDnsRecordType.A, "www", "192.0.2.1", 0) with { Proxied = true, Comment = "edge" };
+
+        var first = await harness.Plugin.AddDnsRecordAsync(Add(wanted), CancellationToken.None);
+        var repeat = await harness.Plugin.AddDnsRecordAsync(Add(wanted), CancellationToken.None);
+        var records = await harness.Plugin.GetDnsRecordsAsync(
+            CloudflareHarness.ContextOf(Name),
+            CancellationToken.None);
+
+        Assert.Equal(PanelOperationOutcome.Succeeded, first.Outcome);
+        Assert.Equal(PanelOperationOutcome.AlreadyApplied, repeat.Outcome);
+        Assert.Equal(
+            new FakeRecord("rec0001", "A", "www.example.com", "192.0.2.1", 1, null, true, "edge"),
+            Assert.Single(harness.Server.ZoneOf(Name)));
+        var read = Assert.Single(records.Value ?? []);
+        Assert.True(read.Proxied);
+        Assert.Equal("edge", read.Comment);
+    }
+
+    /// <summary>
+    /// An update that differs only in the proxy flag is applied, the comment stays, and the repeat is done.
+    /// </summary>
+    [Fact]
+    public async Task UpdateDnsRecordAsync_OnlyTheProxyFlagDiffers_ChangesTheFlagAndKeepsTheComment()
+    {
+        var harness = WithZone();
+        harness.Server.AddRecord(Name, "A", "www", "192.0.2.1", 1, null, false, "edge");
+        var current = Record(RegistrarDnsRecordType.A, "www", "192.0.2.1", 0);
+        var updated = current with { Proxied = true };
+        var context = new RegistrarDnsRecordUpdateContext(
+            CloudflareHarness.Connection(),
+            CloudflareHarness.DomainOf(Name),
+            current,
+            updated);
+
+        var first = await harness.Plugin.UpdateDnsRecordAsync(context, CancellationToken.None);
+        var repeat = await harness.Plugin.UpdateDnsRecordAsync(context, CancellationToken.None);
+
+        Assert.Equal(PanelOperationOutcome.Succeeded, first.Outcome);
+        Assert.Equal(PanelOperationOutcome.AlreadyApplied, repeat.Outcome);
+        var stored = Assert.Single(harness.Server.ZoneOf(Name));
+        Assert.True(stored.Proxied);
+        Assert.Equal("edge", stored.Comment);
+        Assert.Single(harness.Server.Changes);
+    }
+
+    /// <summary>A record that states no flag never changes the flag Cloudflare holds.</summary>
+    [Fact]
+    public async Task UpdateDnsRecordAsync_FlagNotStated_LeavesTheFlagAlone()
+    {
+        var harness = WithZone();
+        harness.Server.AddRecord(Name, "A", "www", "192.0.2.1", 1, null, true);
+        var current = Record(RegistrarDnsRecordType.A, "www", "192.0.2.1", 0);
+
+        await harness.Plugin.UpdateDnsRecordAsync(
+            new RegistrarDnsRecordUpdateContext(
+                CloudflareHarness.Connection(),
+                CloudflareHarness.DomainOf(Name),
+                current,
+                current with { Value = "192.0.2.2" }),
+            CancellationToken.None);
+
+        var stored = Assert.Single(harness.Server.ZoneOf(Name));
+        Assert.Equal("192.0.2.2", stored.Content);
+        Assert.True(stored.Proxied);
+    }
+
+    /// <summary>
+    /// A proxied record with a time to live of its own, or of a type that cannot be proxied, is refused.
+    /// </summary>
+    [Fact]
+    public async Task AddDnsRecordAsync_ProxiedRecordThatCannotBeProxied_IsRefusedWithoutSendingAnything()
+    {
+        var harness = WithZone();
+        var withTtl = Record(RegistrarDnsRecordType.A, "www", "192.0.2.1", 300) with { Proxied = true };
+        var text = Record(RegistrarDnsRecordType.Txt, "note", "hello", 0) with { Proxied = true };
+
+        var first = await harness.Plugin.AddDnsRecordAsync(Add(withTtl), CancellationToken.None);
+        var second = await harness.Plugin.AddDnsRecordAsync(Add(text), CancellationToken.None);
+
+        Assert.Equal(RegistrarRefusalReason.DnsRecordInvalid, first.Reason);
+        Assert.Equal(RegistrarRefusalReason.DnsRecordInvalid, second.Reason);
+        Assert.Empty(harness.Server.Requests);
+    }
+
+    /// <summary>A CAA record is written as data, listed back as text, found again and removed.</summary>
+    [Fact]
+    public async Task CaaRecord_AddListRepeatAndDelete_RoundTrips()
+    {
+        var harness = WithZone();
+        var caa = Record(RegistrarDnsRecordType.Caa, "@", "0 issue \"ca.example\"");
+
+        var added = await harness.Plugin.AddDnsRecordAsync(Add(caa), CancellationToken.None);
+        var repeat = await harness.Plugin.AddDnsRecordAsync(Add(caa), CancellationToken.None);
+        var listed = await harness.Plugin.GetDnsRecordsAsync(
+            CloudflareHarness.ContextOf(Name),
+            CancellationToken.None);
+        var removed = await harness.Plugin.DeleteDnsRecordAsync(
+            new RegistrarDnsRecordRemovalContext(
+                CloudflareHarness.Connection(),
+                CloudflareHarness.DomainOf(Name),
+                caa),
+            CancellationToken.None);
+
+        Assert.Equal(PanelOperationOutcome.Succeeded, added.Outcome);
+        Assert.Equal(PanelOperationOutcome.AlreadyApplied, repeat.Outcome);
+        Assert.Equal("0 issue \"ca.example\"", Assert.Single(listed.Value ?? []).Value);
+        Assert.Equal(PanelOperationOutcome.Succeeded, removed.Outcome);
+        Assert.Empty(harness.Server.ZoneOf(Name));
+    }
+
+    /// <summary>The CAA record is sent as its flags, tag and value and without a content.</summary>
+    [Fact]
+    public async Task CaaRecord_Add_SendsTheDataAndNoContent()
+    {
+        var harness = WithZone();
+
+        await harness.Plugin.AddDnsRecordAsync(
+            Add(Record(RegistrarDnsRecordType.Caa, "@", "128 issuewild \"ca.example\"")),
+            CancellationToken.None);
+
+        var body = Assert.Single(harness.Server.Changes).Body;
+        const string data = "\"data\":{\"flags\":128,\"tag\":\"issuewild\",\"value\":\"ca.example\"}";
+        Assert.Contains(data, body, StringComparison.Ordinal);
+        Assert.DoesNotContain("\"content\"", body, StringComparison.Ordinal);
+    }
+
+    /// <summary>A CAA value that is not flags, a tag and a value is refused before anything is sent.</summary>
+    [Fact]
+    public async Task CaaRecord_UnreadableValue_IsRefusedWithoutSendingAnything()
+    {
+        var harness = WithZone();
+
+        var result = await harness.Plugin.AddDnsRecordAsync(
+            Add(Record(RegistrarDnsRecordType.Caa, "@", "ca.example")),
+            CancellationToken.None);
+
+        Assert.Equal(RegistrarRefusalReason.DnsRecordInvalid, result.Reason);
+        Assert.Empty(harness.Server.Requests);
     }
 }

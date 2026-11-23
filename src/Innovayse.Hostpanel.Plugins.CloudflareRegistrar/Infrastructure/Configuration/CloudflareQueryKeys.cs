@@ -15,6 +15,15 @@ internal static class CloudflareQueryKeys
     /// <summary>The page number of a list.</summary>
     public const string Page = "page";
 
-    /// <summary>The page size of a list of zones or records.</summary>
+    /// <summary>The page size of a list of zones, records or registrations.</summary>
     public const string PerPage = "per_page";
+
+    /// <summary>The cursor of the page of the list of registrations.</summary>
+    public const string Cursor = "cursor";
+
+    /// <summary>The term of a domain search.</summary>
+    public const string Term = "q";
+
+    /// <summary>The most names a domain search returns.</summary>
+    public const string Limit = "limit";
 }
