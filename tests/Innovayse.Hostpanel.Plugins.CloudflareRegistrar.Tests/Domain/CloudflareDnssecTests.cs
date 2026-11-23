@@ -18,17 +18,17 @@ public sealed class CloudflareDnssecTests
     }
 
     /// <summary>DNSSEC is off when it is disabled or being switched off, and in no other status.</summary>
-    /// <param name="status">The status.</param>
+    /// <param name="status">The number of the status.</param>
     /// <param name="expected">Whether it is off.</param>
     [Theory]
-    [InlineData(CloudflareDnssecStatus.Active, false)]
-    [InlineData(CloudflareDnssecStatus.Pending, false)]
-    [InlineData(CloudflareDnssecStatus.Error, false)]
-    [InlineData(CloudflareDnssecStatus.Disabled, true)]
-    [InlineData(CloudflareDnssecStatus.PendingDisabled, true)]
-    public void IsOff_Status_IsOnlyTrueForDisabledAndPendingDisabled(CloudflareDnssecStatus status, bool expected)
+    [InlineData((int)CloudflareDnssecStatus.Active, false)]
+    [InlineData((int)CloudflareDnssecStatus.Pending, false)]
+    [InlineData((int)CloudflareDnssecStatus.Error, false)]
+    [InlineData((int)CloudflareDnssecStatus.Disabled, true)]
+    [InlineData((int)CloudflareDnssecStatus.PendingDisabled, true)]
+    public void IsOff_Status_IsOnlyTrueForDisabledAndPendingDisabled(int status, bool expected)
     {
-        Assert.Equal(expected, new CloudflareDnssec(status, []).IsOff);
+        Assert.Equal(expected, new CloudflareDnssec((CloudflareDnssecStatus)status, []).IsOff);
     }
 
     /// <summary>The published record is published, whatever the case of the digest.</summary>

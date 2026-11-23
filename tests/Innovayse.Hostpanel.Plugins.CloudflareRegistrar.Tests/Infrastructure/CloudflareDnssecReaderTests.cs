@@ -40,17 +40,17 @@ public sealed class CloudflareDnssecReaderTests
 
     /// <summary>In any other status there is no record to publish, even when Cloudflare shows values.</summary>
     /// <param name="word">The status word.</param>
-    /// <param name="status">The status.</param>
+    /// <param name="status">The number of the status.</param>
     [Theory]
-    [InlineData("pending", CloudflareDnssecStatus.Pending)]
-    [InlineData("disabled", CloudflareDnssecStatus.Disabled)]
-    [InlineData("pending-disabled", CloudflareDnssecStatus.PendingDisabled)]
-    [InlineData("error", CloudflareDnssecStatus.Error)]
-    public void Read_NotActive_PublishesNothing(string word, CloudflareDnssecStatus status)
+    [InlineData("pending", (int)CloudflareDnssecStatus.Pending)]
+    [InlineData("disabled", (int)CloudflareDnssecStatus.Disabled)]
+    [InlineData("pending-disabled", (int)CloudflareDnssecStatus.PendingDisabled)]
+    [InlineData("error", (int)CloudflareDnssecStatus.Error)]
+    public void Read_NotActive_PublishesNothing(string word, int status)
     {
         var dnssec = CloudflareDnssecReader.Read("Test", Wire(word));
 
-        Assert.Equal(status, dnssec.Status);
+        Assert.Equal((CloudflareDnssecStatus)status, dnssec.Status);
         Assert.Empty(dnssec.Records);
     }
 
