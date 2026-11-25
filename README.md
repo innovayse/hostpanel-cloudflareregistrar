@@ -9,9 +9,9 @@ external plugin: a separate .NET class library that references only the publishe
 implements `IRegistrarOperationsPlugin`.
 
 - Plugin id: `cloudflareregistrar`, type `Registrar`, capabilities `registrarOperations`, `registrarDomainList`,
-  `registrarDnssec` and `registrarSuggestions`, manifest version 2. It needs Hostpanel 0.9.0 or later, the
-  first host that knows the three optional capabilities. That host recognises them but does not call the new
-  contracts yet.
+  `registrarDnssec` and `registrarSuggestions`, manifest version 2. It needs Hostpanel 0.10.0 or later, the
+  first host that ships SDK 3.11.0 and so knows the three optional capabilities. That host recognises them but does
+  not call the new contracts yet.
 - SDK: `Hostpanel.Sdk` **3.11.0** from nuget.org, pinned in `Directory.Packages.props`. The manifest declares
   `"sdkVersion": "1.0"`, the plugin contract level the host accepts (exactly that value), which is not the package
   version.
