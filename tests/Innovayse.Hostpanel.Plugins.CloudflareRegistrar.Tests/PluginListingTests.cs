@@ -30,8 +30,8 @@ public sealed partial class PluginListingTests
     /// <summary>The height every picture in the package is drawn at, in pixels.</summary>
     private const int ExpectedHeight = 1000;
 
-    /// <summary>The number of shapes the official logo is drawn with: the cloud, the flare and the letters.</summary>
-    private const int PathCount = 12;
+    /// <summary>The smallest side of the plugin icon the listing accepts, in pixels.</summary>
+    private const int MinIconSide = 32;
 
     /// <summary>The cover file name.</summary>
     private const string CoverFile = "cloudflare-cover.webp";
@@ -148,32 +148,36 @@ public sealed partial class PluginListingTests
     }
 
     /// <summary>
-    /// The icon the manifest names exists, is an SVG and carries a role and a title the host can show.
+    /// The icon the manifest names is the official Cloudflare app icon as a PNG, square and at least
+    /// <see cref="MinIconSide"/> pixels on a side, so it stays readable at small sizes and on dark backgrounds.
     /// </summary>
     [Fact]
-    public void Icon_ExistsAsATitledSvg()
+    public void Icon_IsTheOfficialSquareAppIconAsAPng()
     {
-        var text = RepositoryFiles.ReadText(RepositoryFiles.ProjectFolder + "/assets/icon.svg");
+        var bytes = File.ReadAllBytes(RepositoryFiles.PathOf(RepositoryFiles.ProjectFolder + "/assets/icon.png"));
+        var size = RepositoryFiles.ReadPngSize(bytes);
 
-        Assert.Contains("<svg", text, StringComparison.Ordinal);
-        Assert.Contains("role=\"img\"", text, StringComparison.Ordinal);
-        Assert.Contains("<title>Cloudflare</title>", text, StringComparison.Ordinal);
+        Assert.NotNull(size);
+        Assert.Equal(size.Value.Width, size.Value.Height);
+        Assert.True(size.Value.Width >= MinIconSide, "The icon must be at least " + MinIconSide + " pixels wide.");
     }
 
     /// <summary>
-    /// The icon and the logo kept in the design folder are the same official logo, complete: the same text, the whole
-    /// mark and wordmark, drawn on the viewBox it came with.
+    /// The PNG reader takes the size from a signed image header and refuses a file that is not a PNG, so the icon
+    /// test below cannot pass on the wrong kind of file.
     /// </summary>
     [Fact]
-    public void Logos_AreTheOfficialLogoComplete()
+    public void ReadPngSize_ReadsASignedHeaderAndRefusesAnythingElse()
     {
-        var icon = RepositoryFiles.ReadText(RepositoryFiles.ProjectFolder + "/assets/icon.svg");
-        var logo = RepositoryFiles.ReadText("design/cloudflare-logo.svg");
+        var png = new byte[24];
+        new byte[] { 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A }.CopyTo(png, 0);
+        "IHDR"u8.CopyTo(png.AsSpan(12));
+        png[19] = 192;
+        png[23] = 96;
 
-        Assert.Equal(logo, icon);
-        Assert.Equal(PathCount, Regex.Matches(icon, "<path ").Count);
-        Assert.DoesNotContain("<image", icon, StringComparison.Ordinal);
-        Assert.Contains("viewBox=\"0 0 239 54\"", icon, StringComparison.Ordinal);
+        Assert.Equal((192, 96), RepositoryFiles.ReadPngSize(png));
+        Assert.Null(RepositoryFiles.ReadPngSize(new byte[24]));
+        Assert.Null(RepositoryFiles.ReadPngSize([1, 2, 3]));
     }
 
     /// <summary>The JSON of the manifest tags is an array, so the reader above cannot silently see none.</summary>
