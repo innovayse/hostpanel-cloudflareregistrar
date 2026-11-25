@@ -60,7 +60,7 @@ jobs:
           cp "$PROJECT_DIR/plugin.json" dist/cloudflareregistrar/
           cp CHANGELOG.md dist/cloudflareregistrar/
           mkdir -p dist/cloudflareregistrar/assets
-          cp "$PROJECT_DIR/assets/icon.svg" dist/cloudflareregistrar/assets/
+          cp "$PROJECT_DIR/assets/icon.png" dist/cloudflareregistrar/assets/
           mkdir -p dist/cloudflareregistrar/screenshots
           cp screenshots/*.webp dist/cloudflareregistrar/screenshots/
           count=$(find dist/cloudflareregistrar -type f | wc -l)

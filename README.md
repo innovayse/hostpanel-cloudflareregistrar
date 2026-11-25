@@ -320,9 +320,10 @@ colour logo that the Cloudflare press kit page (https://www.cloudflare.com/press
 https://cf-assets.www.cloudflare.com/dzlvafdwdttg/69wNwfiY5mFmgpd9eQFW6j/d5131c08085a977aa70f19e7aada3fa9/1pixel-down__1_.svg
 (the press kit download itself holds raster images only):
 
-- `src/Innovayse.Hostpanel.Plugins.CloudflareRegistrar/assets/icon.svg` is that file, complete, with its shapes and view
-  box unchanged. Only `role="img"` and a `<title>` were added.
-- `design/cloudflare-logo.svg` is the same file with the same two additions.
+- `src/Innovayse.Hostpanel.Plugins.CloudflareRegistrar/assets/icon.png` is the plugin icon: the official square
+  Cloudflare app icon (the favicon of cloudflare.com), scaled to 128 by 128 pixels. It is a square, so it stays readable
+  at small sizes and on dark backgrounds.
+- `design/cloudflare-logo.svg` is the logo file above, complete, with only `role="img"` and a `<title>` added.
 - The cover and the screenshots embed that logo unchanged on a light ground, with clear space around it. Their drawings
   are made-up interface sketches with made-up data.
 

@@ -12,7 +12,7 @@ with a `CHANGELOG.md` entry.
 ```
 src/Innovayse.Hostpanel.Plugins.CloudflareRegistrar/
   plugin.json                  the manifest the host reads
-  assets/icon.svg              the official logo, with a role and a title added
+  assets/icon.png              the brand's official square app icon
   Domain/                      pure rules and value types, with no HTTP: names, the connection, replies, DNS matching,
                                status words, the operation names
     Enums/                     the enums, with explicit values

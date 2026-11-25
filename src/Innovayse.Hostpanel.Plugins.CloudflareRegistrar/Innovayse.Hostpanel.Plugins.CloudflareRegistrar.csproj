@@ -2,7 +2,7 @@
   <PropertyGroup>
     <AssemblyName>Innovayse.Hostpanel.Plugins.CloudflareRegistrar</AssemblyName>
     <RootNamespace>Innovayse.Hostpanel.Plugins.CloudflareRegistrar</RootNamespace>
-    <Version>1.3.0</Version>
+    <Version>1.3.1</Version>
     <Description>Cloudflare Registrar plugin for Hostpanel: availability, registration, transfer in, auto renewal and DNS records.</Description>
   </PropertyGroup>
 
@@ -14,7 +14,7 @@
 
   <ItemGroup>
     <None Include="plugin.json" CopyToOutputDirectory="PreserveNewest" />
-    <None Include="assets/icon.svg" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="assets/icon.png" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>
