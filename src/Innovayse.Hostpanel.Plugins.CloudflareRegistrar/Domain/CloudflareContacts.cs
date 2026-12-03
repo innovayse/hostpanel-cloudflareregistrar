@@ -33,7 +33,7 @@ internal static class CloudflareContacts
         var country = contact.Country.Trim();
         return country.Length == CountryCodeLength
             && country.All(char.IsAsciiLetter)
-            && IsPhone(contact.Phone.Trim())
+            && IsPhone(PhoneOf(contact))
             && !string.IsNullOrWhiteSpace(contact.FirstName)
             && !string.IsNullOrWhiteSpace(contact.LastName)
             && !string.IsNullOrWhiteSpace(contact.Email)
@@ -41,6 +41,18 @@ internal static class CloudflareContacts
             && !string.IsNullOrWhiteSpace(contact.City)
             && !string.IsNullOrWhiteSpace(contact.State)
             && !string.IsNullOrWhiteSpace(contact.PostalCode);
+    }
+
+    /// <summary>
+    /// Reads the phone number to send. The structured number of SDK 3.19.0 is written in the form of RFC 5733
+    /// (<c>+{country code}.{number}</c>), which is the documented form, so it needs no guessing; a host that does not
+    /// send it (an older one, or a number it could not parse) leaves the free text number, which is checked as before.
+    /// </summary>
+    /// <param name="contact">The contact. Personal data: it is read here and never written anywhere.</param>
+    /// <returns>The trimmed phone number, which may still fail <see cref="IsComplete"/>.</returns>
+    public static string PhoneOf(RegistrarContact contact)
+    {
+        return contact.PhoneNumber is { } structured ? structured.ToEpp() : contact.Phone.Trim();
     }
 
     /// <summary>Tells whether a phone number has the form the documentation asks for.</summary>

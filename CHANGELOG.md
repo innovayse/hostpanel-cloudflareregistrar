@@ -6,6 +6,27 @@ All notable changes to this plugin are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.4.0] - 2026-12-03
+
+### Changed
+
+- The plugin is built on `Hostpanel.Sdk` 3.19.0, pinned to exactly that version. `plugin.json` names it with
+  `sdkPackageVersion`, and `minHostVersion` is now 0.12.0, the first host that ships it. Tests pin both.
+- The phone number of a registrant is the structured `RegistrarContact.PhoneNumber` of the host, written in the
+  documented `+{code}.{number}` form, when the host sends it; the free text number is read only when it is missing.
+
+### Notes
+
+- Renewal still answers not supported. SDK 3.19.0 has no way for a registrar to say that it renews a domain itself, so
+  the host renewal job cannot be told to read the expiry instead of calling renew. The same holds for shared helpers
+  for domain names, host names, status ranges and contact validation: 3.19.0 has none beyond `PluginHttp`, which the
+  plugin already uses, so the local copies stay.
+- There is no price list. The Registrar API has no call that lists the extensions it sells or their prices; a price
+  appears only in the check of a named domain, so a list could only come from names written by hand.
+- A zone is not created before a transfer in. Cloudflare asks for a zone that is already active, which needs the name
+  servers of the domain changed at the current registrar; a zone made by the plugin would be pending and could not
+  pass the check. The transfer check already refuses `zone_not_found`, `zone_status_invalid` and `invalid_zone_plan`.
+
 ## [1.3.2] - 2026-11-25
 
 ### Fixed

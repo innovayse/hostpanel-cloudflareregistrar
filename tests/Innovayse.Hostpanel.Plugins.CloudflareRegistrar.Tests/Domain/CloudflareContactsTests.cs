@@ -1,3 +1,4 @@
+using Hostpanel.Sdk.Plugins.Registrar;
 using Innovayse.Hostpanel.Plugins.CloudflareRegistrar.Domain;
 using Innovayse.Hostpanel.Plugins.CloudflareRegistrar.Tests.Support;
 
@@ -64,5 +65,31 @@ public sealed class CloudflareContactsTests
     public void IsComplete_Phone_NeedsTheDocumentedForm(string phone, bool expected)
     {
         Assert.Equal(expected, CloudflareContacts.IsComplete(FakeContacts.Host() with { Phone = phone }));
+    }
+
+    /// <summary>
+    /// The structured phone number of the host is sent in the documented form and wins over the free text, so a
+    /// number the free text spells with spaces is still accepted.
+    /// </summary>
+    [Fact]
+    public void PhoneOf_StructuredNumber_IsTheDocumentedFormAndWinsOverTheFreeText()
+    {
+        var contact = FakeContacts.Host() with
+        {
+            Phone = "+374 10 123456",
+            PhoneNumber = RegistrarPhone.Create(374, "10123456"),
+        };
+
+        Assert.Equal("+374.10123456", CloudflareContacts.PhoneOf(contact));
+        Assert.True(CloudflareContacts.IsComplete(contact));
+    }
+
+    /// <summary>Without a structured number the trimmed free text is read, as an older host sends it.</summary>
+    [Fact]
+    public void PhoneOf_NoStructuredNumber_IsTheTrimmedFreeText()
+    {
+        var contact = FakeContacts.Host() with { Phone = " +1.5550100 ", PhoneNumber = null };
+
+        Assert.Equal("+1.5550100", CloudflareContacts.PhoneOf(contact));
     }
 }

@@ -93,11 +93,16 @@ public sealed class PluginManifestTests
         Assert.False(typeof(IRegistrarBalancePlugin).IsAssignableFrom(plugin));
     }
 
-    /// <summary>The manifest asks for the first host that knows the capabilities it lists.</summary>
+    /// <summary>
+    /// The manifest asks for the first host that ships the SDK it is built on (3.19.0, host 0.12.0) and names that SDK.
+    /// </summary>
     [Fact]
     public void Manifest_AsksForAHostThatKnowsTheNewCapabilities()
     {
-        Assert.Equal("0.10.0", Load().MinHostVersion);
+        var manifest = Load();
+
+        Assert.Equal("0.12.0", manifest.MinHostVersion);
+        Assert.Equal("3.19.0", manifest.SdkPackageVersion);
     }
 
     /// <summary>The entry point names the plugin class.</summary>
@@ -209,7 +214,7 @@ public sealed class PluginManifestTests
         var packages = RepositoryFiles.ReadText("Directory.Packages.props");
 
         Assert.Equal(3, reference.Version?.Major);
-        var pin = "<PackageVersion Include=\"Hostpanel.Sdk\" Version=\"[3.11.0]\" />";
+        var pin = "<PackageVersion Include=\"Hostpanel.Sdk\" Version=\"[3.19.0]\" />";
         Assert.Contains(pin, packages, StringComparison.Ordinal);
     }
 }
