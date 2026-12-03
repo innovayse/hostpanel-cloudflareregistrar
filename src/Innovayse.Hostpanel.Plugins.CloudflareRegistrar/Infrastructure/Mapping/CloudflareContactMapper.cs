@@ -31,6 +31,6 @@ internal static class CloudflareContactMapper
         var name = contact.FirstName.Trim() + " " + contact.LastName.Trim();
         var postal = new CloudflarePostalInfoWire(name, organization, address);
         return new CloudflareContactsWire(
-            new CloudflareContactWire(contact.Email.Trim(), contact.Phone.Trim(), postal));
+            new CloudflareContactWire(contact.Email.Trim(), CloudflareContacts.PhoneOf(contact), postal));
     }
 }

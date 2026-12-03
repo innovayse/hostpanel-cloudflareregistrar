@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using Hostpanel.Sdk.Plugins.Registrar;
 using Innovayse.Hostpanel.Plugins.CloudflareRegistrar.Domain;
 using Innovayse.Hostpanel.Plugins.CloudflareRegistrar.Infrastructure;
 using Innovayse.Hostpanel.Plugins.CloudflareRegistrar.Infrastructure.Mapping;
@@ -160,5 +161,14 @@ public sealed class CloudflareBodyMapperTests
 
         Assert.Equal(new[] { "privacy_mode", "contacts" }, tree.Select(pair => pair.Key));
         Assert.Null(CloudflareBodyMapper.EncodedCode(null));
+    }
+
+    /// <summary>The registrant carries the structured phone number in the documented form.</summary>
+    [Fact]
+    public void ToWire_StructuredPhoneNumber_IsSentInTheDocumentedForm()
+    {
+        var contact = FakeContacts.Host() with { PhoneNumber = RegistrarPhone.Create(374, "10123456") };
+
+        Assert.Equal("+374.10123456", CloudflareContactMapper.ToWire(contact).Registrant.Phone);
     }
 }

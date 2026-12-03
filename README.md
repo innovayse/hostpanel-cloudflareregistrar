@@ -9,10 +9,9 @@ external plugin: a separate .NET class library that references only the publishe
 implements `IRegistrarOperationsPlugin`.
 
 - Plugin id: `cloudflareregistrar`, type `Registrar`, capabilities `registrarOperations`, `registrarDomainList`,
-  `registrarDnssec` and `registrarSuggestions`, manifest version 2. It needs Hostpanel 0.10.0 or later, the
-  first host that ships SDK 3.11.0 and so knows the three optional capabilities. That host recognises them but does
-  not call the new contracts yet.
-- SDK: `Hostpanel.Sdk` **3.11.0** from nuget.org, pinned in `Directory.Packages.props`. The manifest declares
+  `registrarDnssec` and `registrarSuggestions`, manifest version 2. It needs Hostpanel 0.12.0 or later, the
+  first host that ships SDK 3.19.0, which the plugin is built on and which `sdkPackageVersion` in `plugin.json` names.
+- SDK: `Hostpanel.Sdk` **3.19.0** from nuget.org, pinned in `Directory.Packages.props`. The manifest declares
   `"sdkVersion": "1.0"`, the plugin contract level the host accepts (exactly that value), which is not the package
   version.
 - Target: `net8.0`.
@@ -213,7 +212,7 @@ is passed on.
 ## Credentials and environments
 
 The host builds the `RegistrarConnection` from the saved settings by the `connectionRole` each setting declares in
-`plugin.json` (SDK 3.11.0), whatever the setting is called:
+`plugin.json` (SDK 3.19.0), whatever the setting is called:
 
 - `api_username` (role `accountName`) sets the connection member `AccountName`: the identifier of the Cloudflare
   account (letters and digits, at most 32 characters).
@@ -292,7 +291,8 @@ has the call, before the first release:
 - Cloudflare returns the text of a TXT record as quoted character strings, as the schema says it must be written, and a
   `PATCH` of a record may change its type and name.
 - The contact phone is accepted in the form the host gives it only when it has the documented `+{code}.{number}` form;
-  the plugin refuses any other before sending.
+  the plugin refuses any other before sending. When the host sends the structured number (`RegistrarContact.PhoneNumber`,
+  SDK 3.19.0) it is written with `ToEpp()`, which is that form, and the free text is not read.
 
 ## Development
 
