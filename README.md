@@ -291,8 +291,9 @@ has the call, before the first release:
 - Cloudflare returns the text of a TXT record as quoted character strings, as the schema says it must be written, and a
   `PATCH` of a record may change its type and name.
 - The contact phone is accepted in the form the host gives it only when it has the documented `+{code}.{number}` form;
-  the plugin refuses any other before sending. When the host sends the structured number (`RegistrarContact.PhoneNumber`,
-  SDK 3.19.0) it is written with `ToEpp()`, which is that form, and the free text is not read.
+  the plugin refuses any other before sending. When the host sends the structured number
+  (`RegistrarContact.PhoneNumber`, SDK 3.19.0) it is written with `ToEpp()`, which is that form, and the free text is
+  not read.
 
 ## Development
 

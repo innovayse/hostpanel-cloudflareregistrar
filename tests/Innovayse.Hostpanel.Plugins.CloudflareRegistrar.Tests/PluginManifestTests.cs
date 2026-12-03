@@ -93,7 +93,9 @@ public sealed class PluginManifestTests
         Assert.False(typeof(IRegistrarBalancePlugin).IsAssignableFrom(plugin));
     }
 
-    /// <summary>The manifest asks for the first host that ships the SDK it is built on (3.19.0, host 0.12.0) and names that SDK.</summary>
+    /// <summary>
+    /// The manifest asks for the first host that ships the SDK it is built on (3.19.0, host 0.12.0) and names that SDK.
+    /// </summary>
     [Fact]
     public void Manifest_AsksForAHostThatKnowsTheNewCapabilities()
     {
