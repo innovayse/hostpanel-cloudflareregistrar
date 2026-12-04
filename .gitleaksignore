@@ -1,0 +1,2 @@
+# gitleaks false positives, reviewed: test fixtures with synthetic or documented sample values, PEM marker strings, format samples and character alphabets. No live credential.
+3b58dd038fda006c870e95c9e23629130a1494a4:tests/Innovayse.Hostpanel.Plugins.CloudflareRegistrar.Tests/Domain/CloudflareConnectionTests.cs:generic-api-key:124
